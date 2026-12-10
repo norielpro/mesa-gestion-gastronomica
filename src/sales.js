@@ -7,7 +7,7 @@ export async function listSales(){const x=await db();return x.select("SELECT s.i
 export async function salesToday(){const x=await db(),day=stamp().slice(0,10),r=await x.select("SELECT COUNT(*) count,COALESCE(SUM(total_cents),0) total FROM sales WHERE status='COMPLETED' AND substr(sold_at,1,10)=$1",[day]);return r[0]||{count:0,total:0};}
 export async function saleDetail(id){const x=await db(),s=await x.select("SELECT s.*,COALESCE((SELECT SUM(amount_cents) FROM sale_payments WHERE sale_id=s.id AND status='POSTED'),0) paid_cents FROM sales s WHERE id=$1",[id]);if(!s.length)throw Error('No se encontró la venta.');const items=await x.select('SELECT * FROM sale_items WHERE sale_id=$1 ORDER BY id',[id]),payments=await x.select('SELECT p.*,a.name account_name FROM sale_payments p JOIN financial_accounts a ON a.id=p.account_id WHERE p.sale_id=$1 ORDER BY p.id',[id]);return{sale:s[0],items,payments};}
 export async function saveSale({items,discount,paymentMethod,paidAmount,reference,notes}){
- const x=await db(),lines=items.map(i=>({name:String(i.name||'').trim(),qty:Number(i.qty),price:cents(i.price)}));
+ const x=await db(),lines=items.map(i=>({name:String(i.name||'').trim(),qty:Number(i.qty),price:cents(i.price),inventoryItemId:i.inventoryItemId?Number(i.inventoryItemId):null}));
  if(!lines.length||lines.some(i=>!i.name||!Number.isFinite(i.qty)||i.qty<=0||i.price<0||(i.inventoryItemId!==null&&!Number.isInteger(i.inventoryItemId))))throw Error('Completa los productos, cantidades y precios.');
  const subtotal=lines.reduce((a,i)=>a+Math.round(i.qty*i.price),0),disc=cents(discount),total=subtotal-disc,paid=cents(paidAmount);
  if(disc<0||disc>subtotal)throw Error('El descuento no puede superar el subtotal.');
