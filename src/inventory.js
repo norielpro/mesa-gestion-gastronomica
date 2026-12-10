@@ -13,11 +13,11 @@ export async function listInventoryItems({activeOnly=true,categoryId=null,search
  if(categoryId){args.push(categoryId);where.push('i.category_id=$'+args.length);}
  if(search.trim()){args.push('%'+search.trim()+'%');where.push('(i.name LIKE $'+args.length+' OR COALESCE(i.sku,'') LIKE $'+args.length+')');}
  return x.select(`SELECT i.id,i.sku,i.name,i.description,i.category_id,c.name category_name,i.unit_id,u.name unit_name,u.abbreviation unit_abbreviation,u.decimal_places,i.item_type,i.minimum_stock,i.current_cost_cents,i.sale_price_cents,i.is_active,i.notes,
- \${STOCK_SQL} current_stock,
- CAST(ROUND((\${STOCK_SQL})*i.current_cost_cents) AS INTEGER) stock_value_cents
+ ${STOCK_SQL} current_stock,
+ CAST(ROUND((${STOCK_SQL})*i.current_cost_cents) AS INTEGER) stock_value_cents
  FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id LEFT JOIN inventory_categories c ON c.id=i.category_id
  LEFT JOIN inventory_movements m ON m.inventory_item_id=i.id
- \${where.length?'WHERE '+where.join(' AND '):''}
+ ${where.length?'WHERE '+where.join(' AND '):''}
  GROUP BY i.id ORDER BY i.is_active DESC,i.name COLLATE NOCASE`,args);
 }
 export async function inventorySummary(){
@@ -82,5 +82,5 @@ export async function listInventoryMovements({itemId=null,from=null,to=null,limi
  args.push(Math.min(1000,Math.max(1,Number(limit)||300)));
  return x.select(`SELECT m.*,i.name item_name,i.sku,u.abbreviation unit_abbreviation FROM inventory_movements m
  JOIN inventory_items i ON i.id=m.inventory_item_id JOIN units_of_measure u ON u.id=i.unit_id
- \${where.length?'WHERE '+where.join(' AND '):''} ORDER BY m.movement_date DESC,m.id DESC LIMIT $\${args.length}`,args);
+ ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY m.movement_date DESC,m.id DESC LIMIT $${args.length}`,args);
 }
