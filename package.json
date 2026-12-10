@@ -1,8 +1,8 @@
 {
   "name": "mesa-gestion-gastronomica",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
-  "description": "Sistema de gestión gastronómica offline para Cuba — moneda CUP",
+  "description": "Contabilidad MenuCraft — gestión local para Cuba en CUP",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

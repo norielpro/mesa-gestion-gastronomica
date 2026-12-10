@@ -1,10 +1,12 @@
-# Mesa — Gestión gastronómica
+# Contabilidad MenuCraft
 
-Sistema de gestión para restaurantes y cafeterías, construido por etapas para trabajar localmente en Cuba.
+Aplicación de contabilidad y gestión para restaurantes y cafeterías, construida para trabajar localmente en Cuba.
 
-**Configuración:** interfaz en español, país Cuba, moneda única CUP, zona horaria \`America/Havana\` y almacenamiento SQLite local. Todos los importes se guardan como enteros en centavos de CUP. No requiere Internet durante la operación normal.
+**Hecho por Noriel Morales.**
 
-## Módulos incluidos — versión 0.7.1
+**Configuración:** interfaz en español, país Cuba, moneda única CUP, zona horaria `America/Havana` y almacenamiento SQLite local. Todos los importes se guardan como enteros en centavos de CUP. No requiere Internet durante la operación normal.
+
+## Módulos incluidos — versión 0.7.2
 - **Etapa 1:** arquitectura inicial, navegación y diseño adaptable.
 - **Etapa 2:** esquema SQLite, reglas financieras, inventario y auditoría.
 - **Etapa 3:** ventas con detalle, descuentos, cobros, historial y comprobantes.
@@ -24,28 +26,29 @@ Sistema de gestión para restaurantes y cafeterías, construido por etapas para 
 - WebView2 Runtime en Windows.
 
 ## Desarrollo
-\`\`\`bash
+```bash
 npm install
 npm run tauri:dev
-\`\`\`
+```
 Interfaz web:
-\`\`\`bash
+```bash
 npm run dev
-\`\`\`
+```
 La interfaz en navegador no conecta a SQLite; la persistencia funciona dentro de la aplicación Tauri.
 
 ## Validación de base de datos
-\`\`\`bash
+```bash
 python scripts/validate-db.py
-\`\`\`
+```
 El script crea una base SQLite temporal, aplica las migraciones y verifica el Kardex de útiles, la protección contra existencias negativas, los pagos de obligaciones y la integridad de SQLite.
 
 ## Instaladores Windows
-El workflow de GitHub Actions genera instaladores NSIS (\`.exe\`) y MSI (\`.msi\`) al actualizar \`main\`. Descarga el artefacto \`Mesa-Windows-0.7.1\` desde la pestaña Actions del repositorio.
+El workflow de GitHub Actions genera instaladores NSIS (`.exe`) y MSI (`.msi`) al actualizar `main`. Descarga la versión publicada en la sección Releases del repositorio.
 
 ## Datos y contabilidad
-- Archivo SQLite local: \`sqlite:mesa.db\` en el directorio de datos de la aplicación.
-- Migraciones: \`src-tauri/migrations/\`.
+- Archivo SQLite local: `sqlite:mesa.db` en el directorio de datos de la aplicación.
+- Se conserva el identificador interno de aplicación y el nombre de la base de datos para mantener los datos locales de instalaciones anteriores.
+- Migraciones: `src-tauri/migrations/`.
 - Ventas en efectivo → Caja; cobros bancarios → Banco.
 - Gastos y pagos de obligaciones → salida de la cuenta seleccionada.
 - Transferencias → salida en origen y entrada en destino.

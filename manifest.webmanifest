@@ -1,7 +1,7 @@
 {
-  "name": "Mesa — Gestión gastronómica",
-  "short_name": "Mesa",
-  "description": "Sistema local de gestión para restaurantes y cafeterías.",
+  "name": "Contabilidad MenuCraft",
+  "short_name": "MenuCraft",
+  "description": "Sistema local de contabilidad y gestión gastronómica.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f5f6f8",

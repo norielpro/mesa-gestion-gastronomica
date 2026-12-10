@@ -65,6 +65,20 @@ initializeDatabase().then(result => {
   console.error('No se pudo inicializar la base de datos local:', error);
   if (databaseStatus) databaseStatus.textContent = 'No se pudo abrir la base de datos local';
 });
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+// El shell Tauri usa recursos locales y SQLite; evita cachés de Service Worker
+// en escritorio para no servir una interfaz antigua en aperturas posteriores.
+if ('serviceWorker' in navigator) {
+  if (window.__TAURI_INTERNALS__) {
+    navigator.serviceWorker.getRegistrations()
+      .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+      .catch(error => console.warn('No se pudieron limpiar los Service Workers:', error));
+    if ('caches' in window) {
+      caches.keys()
+        .then(keys => Promise.all(keys.filter(key => key.startsWith('mesa-shell-')).map(key => caches.delete(key))))
+        .catch(error => console.warn('No se pudo limpiar la caché local:', error));
+    }
+  } else if (location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
 }

@@ -1,4 +1,4 @@
-name: Build Mesa para Windows
+name: Build Contabilidad MenuCraft para Windows
 on:
   push:
     branches: [main, master]
@@ -21,7 +21,7 @@ jobs:
           python-version: '3.12'
       - name: Validar migraciones y reglas SQLite
         run: python scripts/validate-db.py
-      - name: Generar icono de Mesa
+      - name: Generar icono de MenuCraft
         shell: pwsh
         run: |
           python -m pip install pillow
@@ -49,7 +49,7 @@ jobs:
       - name: Publicar instaladores como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: Mesa-Windows-0.7.1
+          name: Contabilidad-MenuCraft-Windows-0.7.2
           path: |
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe

@@ -1,7 +1,7 @@
-name: Publicar release de Mesa
+name: Publicar release de Contabilidad MenuCraft
 on:
   workflow_run:
-    workflows: ["Build Mesa para Windows"]
+    workflows: ["Build Contabilidad MenuCraft para Windows"]
     types: [completed]
     branches: [main, master]
 permissions:
@@ -15,26 +15,31 @@ jobs:
       - name: Descargar instaladores de la compilación
         uses: actions/download-artifact@v4
         with:
-          name: Mesa-Windows-0.7.1
+          name: Contabilidad-MenuCraft-Windows-0.7.2
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           path: release-files
       - name: Verificar archivos
+        id: installers
         shell: bash
         run: |
           find release-files -maxdepth 4 -type f -print
-          test -f release-files/nsis/Mesa_0.7.1_x64-setup.exe
-          test -f release-files/msi/Mesa_0.7.1_x64_en-US.msi
+          EXE="$(find release-files -type f -iname '*.exe' -print -quit)"
+          MSI="$(find release-files -type f -iname '*.msi' -print -quit)"
+          test -n "$EXE"
+          test -n "$MSI"
+          echo "exe=$EXE" >> "$GITHUB_OUTPUT"
+          echo "msi=$MSI" >> "$GITHUB_OUTPUT"
       - name: Crear Release y publicar instaladores
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          EXE: ${{ steps.installers.outputs.exe }}
+          MSI: ${{ steps.installers.outputs.msi }}
         run: |
-          gh release create v0.7.1 \
-            release-files/nsis/Mesa_0.7.1_x64-setup.exe \
-            release-files/msi/Mesa_0.7.1_x64_en-US.msi \
-            --title "MESA 0.7.1" \
-            --notes "Primera versión distribuible de MESA para Windows. Incluye instalador NSIS (.exe) y paquete MSI. Moneda CUP; aplicación de escritorio local." \
+          gh release create v0.7.2 "$EXE" "$MSI" \
+            --title "Contabilidad MenuCraft 0.7.2" \
+            --notes "Contabilidad MenuCraft para Windows. Incluye instalador EXE y paquete MSI. Moneda CUP; aplicación de escritorio local. Hecho por Noriel Morales." \
             --target "$TARGET_SHA"
