@@ -9,6 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="/sales.css" />
+  <link rel="stylesheet" href="/accounts.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -20,7 +21,7 @@
         <a href="#/dashboard" class="nav-link active" data-route="dashboard"><span class="nav-icon">▦</span>Resumen</a>
         <div class="nav-label nav-label-spaced">OPERACIONES</div>
         <a href="#/ventas" class="nav-link" data-route="ventas"><span class="nav-icon">↗</span>Ventas <span class="soon">ACTIVO</span></a>
-        <a href="#/caja" class="nav-link" data-route="caja"><span class="nav-icon">▣</span>Caja y banco <span class="soon">ETAPA 4</span></a>
+        <a href="#/caja" class="nav-link" data-route="caja"><span class="nav-icon">▣</span>Caja y banco <span class="soon">ACTIVO</span></a>
         <a href="#/gastos" class="nav-link" data-route="gastos"><span class="nav-icon">↘</span>Gastos <span class="soon">ETAPA 5</span></a>
         <div class="nav-label nav-label-spaced">RECURSOS</div>
         <a href="#/inventario" class="nav-link" data-route="inventario"><span class="nav-icon">▤</span>Inventario <span class="soon">ETAPA 6</span></a>
@@ -36,10 +37,11 @@
     <main class="main-area">
       <header class="topbar"><button class="icon-button mobile-menu" id="menuToggle" aria-label="Abrir menú">☰</button><div class="breadcrumb">Mi restaurante <span>/</span> <strong id="crumb">Resumen</strong></div><div class="top-actions"><div class="date-chip"><span>◷</span><span id="today">Hoy</span></div><button class="icon-button" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema">☼</button><div class="top-avatar">A</div></div></header>
       <section class="page-content" id="pageContent" aria-live="polite"></section>
-      <footer class="footer"><span>Mesa <b>·</b> Sistema de gestión gastronómica</span><span>Etapa 3 de 12 <i></i> Ventas · SQLite local</span></footer>
+      <footer class="footer"><span>Mesa <b>·</b> Sistema de gestión gastronómica</span><span>Etapa 4 de 12 <i></i> Caja y Banco · SQLite local</span></footer>
     </main>
   </div>
   <script type="module" src="/app.js"></script>
   <script type="module" src="/src/sales-ui.js"></script>
+  <script type="module" src="/src/accounts-ui.js"></script>
 </body>
 </html>
