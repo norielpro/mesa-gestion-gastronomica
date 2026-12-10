@@ -28,9 +28,66 @@ export async function expenseSummary({from=null,to=null}={}){
  if(from){args.push(from);where.push('expense_date >= $'+args.length);}
  if(to){args.push(to);where.push('expense_date <= $'+args.length);}
  const totals=await x.select('SELECT COUNT(*) expense_count,COALESCE(SUM(amount_cents),0) total_cents FROM expenses WHERE '+where.join(' AND '),args);
+ const categoryArgs=[],categoryWhere=["e.status='POSTED'"];
+ if(from){categoryArgs.push(from);categoryWhere.push('e.expense_date >= 
+ return {total:totals[0]||{expense_count:0,total_cents:0},categories};
+}
+export async function createExpense({categoryId,accountId,description,amount,date,reference}){
+ const x=await db(),value=cents(amount),desc=String(description||'').trim();
+ if(!categoryId)throw Error('Selecciona una categoría.');
+ if(!accountId)throw Error('Selecciona la cuenta de pago.');
+ if(value<=0)throw Error('El importe debe ser mayor que cero.');
+ if(!desc)throw Error('Escribe la descripción del gasto.');
+ const cats=await x.select('SELECT id FROM expense_categories WHERE id=$1 AND is_active=1',[categoryId]);
+ if(!cats.length)throw Error('La categoría seleccionada no está activa.');
+ const accounts=await x.select('SELECT id FROM financial_accounts WHERE id=$1 AND is_active=1',[accountId]);
+ if(!accounts.length)throw Error('La cuenta seleccionada no está activa.');
+ const day=date||today(),compact=day.replaceAll('-','');
+ const seq=await x.select("SELECT COUNT(*) n FROM expenses WHERE expense_date=$1",[day]);
+ const number='GAS-'+compact+'-'+String(Number(seq[0]?.n||0)+1).padStart(4,'0');
+ const result=await x.execute(`INSERT INTO expenses(expense_number,category_id,account_id,description,amount_cents,expense_date,document_reference,status,allow_negative)
+ VALUES($1,$2,$3,$4,$5,$6,$7,'POSTED',0)`,[number,categoryId,accountId,desc,value,day,String(reference||'').trim()||null]);
+ return {id:result.lastInsertId,number};
+}
+export async function cancelExpense(id){
+ const x=await db();
+ const rows=await x.select("SELECT id,status FROM expenses WHERE id=$1",[id]);
+ if(!rows.length)throw Error('No se encontró el gasto.');
+ if(rows[0].status!=='POSTED')throw Error('Solo se pueden anular gastos contabilizados.');
+ await x.execute("UPDATE expenses SET status='CANCELLED',updated_at=CURRENT_TIMESTAMP WHERE id=$1",[id]);
+}
++categoryArgs.length);}
+ if(to){categoryArgs.push(to);categoryWhere.push('e.expense_date <= 
+ return {total:totals[0]||{expense_count:0,total_cents:0},categories};
+}
+export async function createExpense({categoryId,accountId,description,amount,date,reference}){
+ const x=await db(),value=cents(amount),desc=String(description||'').trim();
+ if(!categoryId)throw Error('Selecciona una categoría.');
+ if(!accountId)throw Error('Selecciona la cuenta de pago.');
+ if(value<=0)throw Error('El importe debe ser mayor que cero.');
+ if(!desc)throw Error('Escribe la descripción del gasto.');
+ const cats=await x.select('SELECT id FROM expense_categories WHERE id=$1 AND is_active=1',[categoryId]);
+ if(!cats.length)throw Error('La categoría seleccionada no está activa.');
+ const accounts=await x.select('SELECT id FROM financial_accounts WHERE id=$1 AND is_active=1',[accountId]);
+ if(!accounts.length)throw Error('La cuenta seleccionada no está activa.');
+ const day=date||today(),compact=day.replaceAll('-','');
+ const seq=await x.select("SELECT COUNT(*) n FROM expenses WHERE expense_date=$1",[day]);
+ const number='GAS-'+compact+'-'+String(Number(seq[0]?.n||0)+1).padStart(4,'0');
+ const result=await x.execute(`INSERT INTO expenses(expense_number,category_id,account_id,description,amount_cents,expense_date,document_reference,status,allow_negative)
+ VALUES($1,$2,$3,$4,$5,$6,$7,'POSTED',0)`,[number,categoryId,accountId,desc,value,day,String(reference||'').trim()||null]);
+ return {id:result.lastInsertId,number};
+}
+export async function cancelExpense(id){
+ const x=await db();
+ const rows=await x.select("SELECT id,status FROM expenses WHERE id=$1",[id]);
+ if(!rows.length)throw Error('No se encontró el gasto.');
+ if(rows[0].status!=='POSTED')throw Error('Solo se pueden anular gastos contabilizados.');
+ await x.execute("UPDATE expenses SET status='CANCELLED',updated_at=CURRENT_TIMESTAMP WHERE id=$1",[id]);
+}
++categoryArgs.length);}
  const categories=await x.select(`SELECT COALESCE(c.name,'Sin categoría') name,COUNT(*) expense_count,SUM(e.amount_cents) total_cents
- FROM expenses e LEFT JOIN expense_categories c ON c.id=e.category_id WHERE e.status='POSTED' ${from?'AND e.expense_date >= $'+(args.indexOf(from)+1):''} ${to?'AND e.expense_date <= $'+(args.indexOf(to)+1):''}
- GROUP BY e.category_id,c.name ORDER BY total_cents DESC`,args);
+ FROM expenses e LEFT JOIN expense_categories c ON c.id=e.category_id WHERE ${categoryWhere.join(' AND ')}
+ GROUP BY e.category_id,c.name ORDER BY total_cents DESC`,categoryArgs);
  return {total:totals[0]||{expense_count:0,total_cents:0},categories};
 }
 export async function createExpense({categoryId,accountId,description,amount,date,reference}){
