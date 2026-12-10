@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f6f8" />
+  <meta name="description" content="Sistema local de gestión gastronómica." />
+  <title>Mesa — Gestión gastronómica</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-mark">M<span>.</span></div><div><strong>Mesa</strong><small>GESTIÓN GASTRONÓMICA</small></div></div>
+      <div class="workspace"><div class="workspace-icon">R</div><div><strong>Mi restaurante</strong><small>Espacio de trabajo local</small></div><span class="chevron">⌄</span></div>
+      <div class="nav-label">GENERAL</div>
+      <nav class="nav-list" aria-label="Navegación principal">
+        <a href="#/dashboard" class="nav-link active" data-route="dashboard"><span class="nav-icon">▦</span>Resumen</a>
+        <div class="nav-label nav-label-spaced">OPERACIONES</div>
+        <a href="#/ventas" class="nav-link" data-route="ventas"><span class="nav-icon">↗</span>Ventas <span class="soon">ETAPA 3</span></a>
+        <a href="#/caja" class="nav-link" data-route="caja"><span class="nav-icon">▣</span>Caja y banco <span class="soon">ETAPA 4</span></a>
+        <a href="#/gastos" class="nav-link" data-route="gastos"><span class="nav-icon">↘</span>Gastos <span class="soon">ETAPA 5</span></a>
+        <div class="nav-label nav-label-spaced">RECURSOS</div>
+        <a href="#/inventario" class="nav-link" data-route="inventario"><span class="nav-icon">▤</span>Inventario <span class="soon">ETAPA 6</span></a>
+        <a href="#/utiles" class="nav-link" data-route="utiles"><span class="nav-icon">⌑</span>Útiles <span class="soon">ETAPA 7</span></a>
+        <a href="#/patrimonio" class="nav-link" data-route="patrimonio"><span class="nav-icon">▧</span>Patrimonio <span class="soon">ETAPA 8</span></a>
+        <div class="nav-label nav-label-spaced">ANÁLISIS</div>
+        <a href="#/resultados" class="nav-link" data-route="resultados"><span class="nav-icon">◷</span>Estado de resultados <span class="soon">ETAPA 9</span></a>
+        <a href="#/balance" class="nav-link" data-route="balance"><span class="nav-icon">▥</span>Balance general <span class="soon">ETAPA 10</span></a>
+        <a href="#/reportes" class="nav-link" data-route="reportes"><span class="nav-icon">▧</span>Reportes <span class="soon">ETAPA 11</span></a>
+      </nav>
+      <div class="sidebar-bottom"><div class="offline-status"><span class="status-dot"></span><div><strong>Modo local</strong><small>Preparado para trabajar offline</small></div></div><a href="#/configuracion" class="nav-link" data-route="configuracion"><span class="nav-icon">⚙</span>Configuración</a><div class="profile"><div class="avatar">A</div><div><strong>Administrador</strong><small>Sesión local</small></div><span class="profile-menu">···</span></div></div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><button class="icon-button mobile-menu" id="menuToggle" aria-label="Abrir menú">☰</button><div class="breadcrumb">Mi restaurante <span>/</span> <strong id="crumb">Resumen</strong></div><div class="top-actions"><div class="date-chip"><span>◷</span><span id="today">Hoy</span></div><button class="icon-button" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema">☼</button><div class="top-avatar">A</div></div></header>
+      <section class="page-content" id="pageContent" aria-live="polite"></section>
+      <footer class="footer"><span>Mesa <b>·</b> Sistema de gestión gastronómica</span><span>Etapa 1 de 12 <i></i> Arquitectura inicial</span></footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
