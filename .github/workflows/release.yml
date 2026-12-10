@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar instaladores de la compilación
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Contabilidad-MenuCraft-Windows-0.7.2
           run-id: ${{ github.event.workflow_run.id }}
