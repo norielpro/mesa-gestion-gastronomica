@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mesa-shell-v3';
+const CACHE_NAME = 'mesa-shell-v4';
 const APP_SHELL = ['/', '/manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
