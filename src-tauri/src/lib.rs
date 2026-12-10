@@ -5,7 +5,12 @@ pub fn run() {
     let migrations = vec![Migration {
         version: 1,
         description: "esquema inicial de gestion gastronomica para Cuba en CUP",
-        sql: include_str!("../migrations/001_initial.sql"),
+        sql: concat!(
+            include_str!("../migrations/001_part1.sql"),
+            include_str!("../migrations/001_part2.sql"),
+            include_str!("../migrations/001_part3.sql"),
+            include_str!("../migrations/001_part4.sql"),
+        ),
         kind: MigrationKind::Up,
     }];
 
