@@ -1,36 +1,41 @@
 # Mesa — Gestión gastronómica
 
-Sistema de gestión para restaurante/cafetería, construido por etapas. Esta entrega implementa **únicamente la Etapa 1**.
+Sistema de gestión para restaurantes y cafeterías, construido por etapas para trabajar localmente en Cuba.
 
-## Etapa 1 incluida
-- Arquitectura inicial HTML, CSS y JavaScript.
-- Navegación por hash y menú lateral adaptable.
-- Dashboard inicial sin datos financieros ficticios.
-- Tema claro/oscuro guardado localmente.
-- Base de proyecto Tauri 2 para escritorio Windows.
-- Dependencia y plugin SQLite de Tauri preparados para la Etapa 2.
-- Shell PWA con caché de los recursos principales.
+**Configuración del proyecto:** interfaz en español, país Cuba, moneda única CUP y almacenamiento local SQLite. No utiliza conversión de divisas ni requiere conexión a Internet durante la operación normal.
+
+## Estado
+- Etapa 1: arquitectura inicial, navegación y diseño adaptable.
+- Etapa 2: esquema SQLite, migración inicial, reglas financieras, inventario y auditoría.
+- Etapas 3–12: pendientes de implementación.
 
 ## Requisitos
 - Node.js LTS y npm.
 - Rust estable y las dependencias de compilación de Tauri para Windows.
 - WebView2 Runtime en Windows.
+- La primera instalación necesita descargar dependencias npm; después de instaladas, la aplicación y sus datos funcionan localmente sin conexión.
 
-## Ejecutar como web local
-Puedes abrir `index.html` directamente para revisar la interfaz. Para probar la caché offline, sirve la carpeta con un servidor local (por ejemplo `npx serve .`) y abre la dirección local.
-
-## Ejecutar con Tauri
+## Instalar y ejecutar
 ```bash
 npm install
 npm run tauri:dev
 ```
-
 Para generar instaladores de Windows:
 ```bash
 npm run tauri:build
 ```
+Para revisar la interfaz web sin Tauri:
+```bash
+npm run dev
+```
+En navegador normal se muestra la interfaz, pero SQLite solo se conecta dentro de la aplicación de escritorio Tauri.
 
-> La configuración Tauri/SQLite está preparada, pero la conexión y el esquema de datos se implementarán en la Etapa 2. No hay todavía operaciones contables reales ni datos de negocio persistidos.
+## Base de datos
+- Archivo local: `sqlite:mesa.db` dentro del directorio de datos de la aplicación.
+- Migraciones: `src-tauri/migrations/`.
+- Conexión frontend: `src/database.js`.
+- Esquema y reglas: `docs_ETAPA_2_BASE_DE_DATOS.md`.
+- Todos los importes: enteros en centavos de CUP, no números decimales flotantes.
 
 ## Estructura
 ```text
@@ -38,28 +43,25 @@ restaurante-offline/
 ├── index.html
 ├── styles.css
 ├── app.js
-├── manifest.webmanifest
-├── sw.js
+├── src/database.js
+├── vite.config.js
 ├── package.json
-├── README.md
+├── manifest.webmanifest
+├── public/{manifest.webmanifest,sw.js}
+├── docs_ETAPA_2_BASE_DE_DATOS.md
 └── src-tauri/
     ├── Cargo.toml
     ├── build.rs
     ├── tauri.conf.json
     ├── capabilities/default.json
+    ├── migrations/001_initial.sql
     └── src/{lib.rs,main.rs}
 ```
 
-## Próximas etapas
-1. Arquitectura inicial — entregada.
-2. Esquema SQLite completo.
-3. Ventas.
-4. Caja y banco.
-5. Gastos.
-6. Insumos e inventario.
-7. Útiles.
-8. Patrimonio.
-9. Estado de resultados.
-10. Balance general.
-11. Reportes.
-12. Optimización, copias de seguridad y compilación final.
+## Principios contables establecidos
+- Ventas en efectivo → Caja.
+- Ventas por transferencia, tarjeta o pago bancario → Banco.
+- Gastos → salida de la cuenta de Caja o Banco seleccionada.
+- Transferencias → salida de origen y entrada de destino.
+- No se permite saldo negativo sin autorización de administrador o encargado.
+- Los movimientos y anulaciones conservan trazabilidad en la auditoría.
