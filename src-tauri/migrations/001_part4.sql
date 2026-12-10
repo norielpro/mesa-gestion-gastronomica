@@ -1,7 +1,7 @@
 CREATE TRIGGER IF NOT EXISTS trg_expense_financial_update
 AFTER UPDATE ON expenses
 FOR EACH ROW
-WHEN OLD.status <> NEW.status OR OLD.amount_cents <> NEW.amount_cents OR OLD.account_id <> NEW.account_id OR OLD.expense_date <> NEW.expense_date
+WHEN OLD.status <> NEW.status OR OLD.amount_cents <> NEW.amount_cents OR OLD.account_id <> NEW.account_id OR OLD.expense_date <> NEW.expense_date OR OLD.allow_negative <> NEW.allow_negative OR OLD.authorized_by IS NOT NEW.authorized_by
 BEGIN
   UPDATE financial_movements SET status = 'VOIDED'
   WHERE origin_table = 'expenses' AND origin_id = OLD.id AND status = 'POSTED';
@@ -79,4 +79,27 @@ CREATE TRIGGER IF NOT EXISTS audit_purchase_documents_insert AFTER INSERT ON pur
 END;
 CREATE TRIGGER IF NOT EXISTS audit_financial_transfers_insert AFTER INSERT ON financial_transfers BEGIN
   INSERT INTO audit_log(table_name,record_id,action,new_values,user_id) VALUES('financial_transfers',NEW.id,'INSERT',json_object('transfer_number',NEW.transfer_number,'amount_cents',NEW.amount_cents,'source_account_id',NEW.source_account_id,'destination_account_id',NEW.destination_account_id),NEW.created_by);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_transfer_no_update
+BEFORE UPDATE ON financial_transfers
+BEGIN
+  SELECT RAISE(ABORT, 'TRANSFERENCIA_INMUTABLE: registre una operación de reverso');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_transfer_no_delete
+BEFORE DELETE ON financial_transfers
+BEGIN
+  SELECT RAISE(ABORT, 'TRANSFERENCIA_NO_ELIMINABLE: conserve la trazabilidad');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_financial_account_type_immutable
+BEFORE UPDATE OF account_type ON financial_accounts
+FOR EACH ROW WHEN EXISTS (SELECT 1 FROM financial_movements WHERE account_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'TIPO_CUENTA_INMUTABLE: la cuenta ya tiene movimientos');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_opening_balance_immutable
+BEFORE UPDATE OF opening_balance_cents ON financial_accounts
+FOR EACH ROW WHEN EXISTS (SELECT 1 FROM financial_movements WHERE account_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'SALDO_INICIAL_INMUTABLE: ya existen movimientos');
 END;
