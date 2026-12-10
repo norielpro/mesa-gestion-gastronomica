@@ -1,6 +1,6 @@
 {
   "name": "mesa-gestion-gastronomica",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Sistema de gestión gastronómica offline para Cuba — moneda CUP",
   "scripts": {
