@@ -14,7 +14,7 @@ Esta etapa **no expone SQLite, ventas, inventario ni información privada**. Las
 
 1. Conecta la computadora y el teléfono a la misma red Wi-Fi.
 2. Abre Contabilidad MenuCraft en la computadora y mantenla abierta.
-3. Consulta la dirección local que informa la aplicación (la interfaz de administración se conectará a este dato en la siguiente etapa).
+3. En Windows abre Símbolo del sistema, ejecuta `ipconfig` y busca la dirección IPv4 del adaptador Wi-Fi (por ejemplo, `192.168.1.20`).
 4. En el teléfono abre `http://DIRECCION-IP-DE-LA-PC:8765`.
 5. Debe aparecer la página “Servidor local activo”.
 
