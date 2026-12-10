@@ -109,6 +109,16 @@ BEGIN
   END;
 END;
 
+CREATE TRIGGER IF NOT EXISTS trg_sale_payment_limit_update
+BEFORE UPDATE OF sale_id,amount_cents,status ON sale_payments
+FOR EACH ROW WHEN NEW.status = 'POSTED'
+BEGIN
+  SELECT CASE WHEN
+    COALESCE((SELECT SUM(amount_cents) FROM sale_payments WHERE sale_id = NEW.sale_id AND status = 'POSTED' AND id <> OLD.id),0) + NEW.amount_cents
+    > (SELECT total_cents FROM sales WHERE id = NEW.sale_id)
+    THEN RAISE(ABORT, 'PAGO_EXCEDE_TOTAL: el cobro supera el importe de la venta') END;
+END;
+
 CREATE TRIGGER IF NOT EXISTS trg_sale_payment_limit
 BEFORE INSERT ON sale_payments
 FOR EACH ROW WHEN NEW.status = 'POSTED'
