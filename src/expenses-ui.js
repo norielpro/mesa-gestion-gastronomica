@@ -1,7 +1,7 @@
 import {listExpenseCategories,listExpenses,expenseSummary,createExpense,cancelExpense,money} from './expenses.js';
 import {listAccounts} from './accounts.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
+const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
 const monthStart=()=>today().slice(0,8)+'01';
 let categories=[],accounts=[];
 const modal=(title,body)=>'<div class="expense-modal" id="expenseModal"><section class="expense-modal-card" role="dialog" aria-modal="true" aria-labelledby="expenseModalTitle"><div class="expense-modal-head"><h2 id="expenseModalTitle">'+title+'</h2><button type="button" id="closeExpenseModal" aria-label="Cerrar">×</button></div>'+body+'</section></div>';
