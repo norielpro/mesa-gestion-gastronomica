@@ -24,7 +24,7 @@ function dashboardView() {
       <article class="metric-card"><div class="metric-top"><span>Ventas de hoy</span><span class="metric-icon">↗</span></div><div class="metric-value">—</div><div class="metric-note">Se habilitará en la etapa 3</div></article>
       <article class="metric-card"><div class="metric-top"><span>Saldo en caja</span><span class="metric-icon">▣</span></div><div class="metric-value">—</div><div class="metric-note">Se habilitará en la etapa 4</div></article>
       <article class="metric-card"><div class="metric-top"><span>Saldo en banco</span><span class="metric-icon">▤</span></div><div class="metric-value">—</div><div class="metric-note">Se habilitará en la etapa 4</div></article>
-      <article class="metric-card"><div class="metric-top"><span>Gastos del período</span><span class="metric-icon">↘</span></div><div class="metric-value">—</div><div class="metric-note">Se habilitará en la etapa 5</div></article>
+      <article class="metric-card"><div class="metric-top"><span>Gastos del período</span><span class="metric-icon">↘</span></div><div class="metric-value">—</div><div class="metric-note">Consulta el módulo de gastos</div></article>
     </div>
     <div class="dashboard-grid">
       <section class="panel"><div class="panel-head"><div><h2>Movimiento del negocio</h2><div class="panel-sub">Resumen de actividad</div></div><span class="phase-tag">Próximamente</span></div><div class="empty-chart"><div class="chart-placeholder"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><small>El gráfico estará disponible cuando se registren ventas.</small></div></section>
