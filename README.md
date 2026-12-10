@@ -8,7 +8,7 @@ Sistema de gestión para restaurantes y cafeterías, construido por etapas para 
 - Etapa 1: arquitectura inicial, navegación y diseño adaptable.
 - Etapa 2: esquema SQLite, migración inicial, reglas financieras, inventario y auditoría.
 - Etapa 3: ventas con detalle, descuentos, cobros en CUP, historial y comprobantes.
-- Etapas 4–12: pendientes de implementación.
+- Etapa 4: Caja y Banco con saldos, entradas, salidas, historial y transferencias.\n- Etapas 5–12: pendientes de implementación.
 
 ## Requisitos
 - Node.js LTS y npm.
@@ -36,7 +36,7 @@ En navegador normal se muestra la interfaz, pero SQLite solo se conecta dentro d
 - Migraciones: `src-tauri/migrations/`.
 - Conexión frontend: `src/database.js`.
 - Esquema y reglas: `docs_ETAPA_2_BASE_DE_DATOS.md`.
-- Ventas: `src/sales.js`, `src/sales-ui.js` y `docs_ETAPA_3_VENTAS.md`.
+- Ventas: `src/sales.js`, `src/sales-ui.js` y `docs_ETAPA_3_VENTAS.md`.\n- Caja y Banco: `src/accounts.js`, `src/accounts-ui.js` y `docs_ETAPA_4_CAJA_BANCO.md`.
 - Todos los importes: enteros en centavos de CUP, no números decimales flotantes.
 
 ## Estructura
