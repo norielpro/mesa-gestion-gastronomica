@@ -18,7 +18,7 @@ function renderRows(){
  rows=rows.filter(i=>filter==='LOW'?Number(i.current_stock)>0&&Number(i.current_stock)<=Number(i.minimum_stock):filter==='ZERO'?Number(i.current_stock)<=0:filter==='OK'?Number(i.current_stock)>Number(i.minimum_stock):true);
  if(!rows.length){box.innerHTML='<div class="inv-empty">No hay insumos que coincidan con los filtros.</div>';return;}
  box.innerHTML='<table><thead><tr><th>Insumo</th><th>Categoría</th><th>Existencia</th><th>Stock mínimo</th><th>Costo unitario</th><th>Valor total</th><th>Estado</th><th></th></tr></thead><tbody>'+rows.map(i=>{
- const stock=Number(i.current_stock),min=Number(i.minimum_stock),status=stock<=0?'<span class="inv-status zero">Agotado</span>':stock<=min?'<span class="inv-status low">Stock bajo</span>':'<span class="inv-status good">Disponible</span>';
+ const stock=Number(i.current_stock),min=Number(i.minimum_stock),status=!i.is_active?'<span class="inv-status zero">Inactivo</span>':stock<=0?'<span class="inv-status zero">Agotado</span>':stock<=min?'<span class="inv-status low">Stock bajo</span>':'<span class="inv-status good">Disponible</span>';
  return '<tr><td><b>'+esc(i.name)+'</b><small>'+(i.sku?'Código: '+esc(i.sku):types[i.item_type]||'Insumo')+'</small></td><td>'+esc(i.category_name||'Sin categoría')+'</td><td class="inv-quantity">'+qty(stock,Number(i.decimal_places||3))+' '+esc(i.unit_abbreviation)+'</td><td>'+qty(min,Number(i.decimal_places||3))+' '+esc(i.unit_abbreviation)+'</td><td>'+money(i.current_cost_cents)+'</td><td class="inv-value">'+money(i.stock_value_cents)+'</td><td>'+status+'</td><td><div class="inv-row-actions"><button data-move="'+i.id+'">Mover</button><button data-edit="'+i.id+'">Editar</button><button data-kardex="'+i.id+'">Kardex</button></div></td></tr>';
  }).join('')+'</tbody></table>';
 }
@@ -28,7 +28,7 @@ function renderKardex(rows){const box=$('#invKardex');if(!box)return;if(!rows.le
 async function refresh(){
  try{
   const search=$('#invSearch')?.value||'',categoryId=$('#invCategoryFilter')?.value||null;
-  const [s,all,moves]=await Promise.all([inventorySummary(),listInventoryItems({search,categoryId}),listInventoryMovements({itemId:$('#invKardexFilter')?.value||null})]);
+  const [s,all,moves]=await Promise.all([inventorySummary(),listInventoryItems({activeOnly:false,search,categoryId}),listInventoryMovements({itemId:$('#invKardexFilter')?.value||null})]);
   items=all;renderMetrics(s);renderRows();renderKardex(moves);
   const opts=all.map(i=>'<option value="'+i.id+'">'+esc(i.name)+'</option>').join('');
   const k=$('#invKardexFilter'),old=k.value;k.innerHTML='<option value="">Todos los insumos</option>'+opts;k.value=old;
