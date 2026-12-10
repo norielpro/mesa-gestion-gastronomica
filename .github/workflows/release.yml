@@ -31,7 +31,7 @@ jobs:
           test -n "$MSI"
           echo "exe=$EXE" >> "$GITHUB_OUTPUT"
           echo "msi=$MSI" >> "$GITHUB_OUTPUT"
-      - name: Crear Release y publicar instaladores
+      - name: Crear o actualizar Release y publicar instaladores
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -39,7 +39,14 @@ jobs:
           EXE: ${{ steps.installers.outputs.exe }}
           MSI: ${{ steps.installers.outputs.msi }}
         run: |
-          gh release create v0.7.2 "$EXE" "$MSI" \
-            --title "Contabilidad MenuCraft 0.7.2" \
-            --notes "Contabilidad MenuCraft para Windows. Incluye instalador EXE y paquete MSI. Moneda CUP; aplicación de escritorio local. Hecho por Noriel Morales." \
-            --target "$TARGET_SHA"
+          if gh release view v0.7.2 >/dev/null 2>&1; then
+            gh release edit v0.7.2 \
+              --title "Contabilidad MenuCraft 0.7.2" \
+              --notes "Contabilidad MenuCraft para Windows. Incluye instalador EXE y paquete MSI. Moneda CUP; aplicación de escritorio local. Hecho por Noriel Morales."
+            gh release upload v0.7.2 "$EXE" "$MSI" --clobber
+          else
+            gh release create v0.7.2 "$EXE" "$MSI" \
+              --title "Contabilidad MenuCraft 0.7.2" \
+              --notes "Contabilidad MenuCraft para Windows. Incluye instalador EXE y paquete MSI. Moneda CUP; aplicación de escritorio local. Hecho por Noriel Morales." \
+              --target "$TARGET_SHA"
+          fi
