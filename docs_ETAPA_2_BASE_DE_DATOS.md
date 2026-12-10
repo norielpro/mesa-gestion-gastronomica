@@ -10,7 +10,7 @@
 - SQLite vive localmente en el perfil de la aplicación Tauri. No requiere servidor ni conexión a Internet para operar.
 
 ## Esquema incluido
-La migración `src-tauri/migrations/001_initial.sql` crea 25 tablas, índices, restricciones y disparadores.
+La migración se compone de cuatro archivos SQL concatenados en orden por Tauri: `001_part1.sql` a `001_part4.sql`. En conjunto crean 25 tablas, índices, restricciones y disparadores.
 
 | Área | Tablas principales |
 |---|---|
