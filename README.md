@@ -9,7 +9,8 @@ Sistema de gestión para restaurantes y cafeterías, construido por etapas para 
 - Etapa 2: esquema SQLite, migración inicial, reglas financieras, inventario y auditoría.
 - Etapa 3: ventas con detalle, descuentos, cobros en CUP, historial y comprobantes.
 - Etapa 4: Caja y Banco con saldos, entradas, salidas, historial y transferencias.
-- Etapas 5–12: pendientes de implementación.
+- Etapa 5: registro de gastos por categoría, salidas automáticas de Caja/Banco, filtros, resumen por período y anulación con trazabilidad.
+- Etapas 6–12: pendientes de implementación.
 
 ## Requisitos
 - Node.js LTS y npm.
@@ -39,6 +40,7 @@ En navegador normal se muestra la interfaz, pero SQLite solo se conecta dentro d
 - Esquema y reglas: `docs_ETAPA_2_BASE_DE_DATOS.md`.
 - Ventas: `src/sales.js`, `src/sales-ui.js` y `docs_ETAPA_3_VENTAS.md`.
 - Caja y Banco: `src/accounts.js`, `src/accounts-ui.js` y `docs_ETAPA_4_CAJA_BANCO.md`.
+- Gastos: `src/expenses.js`, `src/expenses-ui.js`, `expenses.css` y `docs_ETAPA_5_GASTOS.md`.
 - Todos los importes: enteros en centavos de CUP, no números decimales flotantes.
 
 ## Estructura
