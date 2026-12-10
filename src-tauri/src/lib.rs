@@ -20,6 +20,12 @@ pub fn run() {
             sql: include_str!("../migrations/002_inventory.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "utiles, patrimonio, obligaciones y optimizacion",
+            sql: include_str!("../migrations/003_final_modules.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()

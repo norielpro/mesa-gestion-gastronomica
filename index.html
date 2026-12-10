@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/accounts.css" />
   <link rel="stylesheet" href="/expenses.css" />
   <link rel="stylesheet" href="/inventory.css" />
+  <link rel="stylesheet" href="/final-modules.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -39,7 +40,7 @@
     <main class="main-area">
       <header class="topbar"><button class="icon-button mobile-menu" id="menuToggle" aria-label="Abrir menú">☰</button><div class="breadcrumb">Mi restaurante <span>/</span> <strong id="crumb">Resumen</strong></div><div class="top-actions"><div class="date-chip"><span>◷</span><span id="today">Hoy</span></div><button class="icon-button" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema">☼</button><div class="top-avatar">A</div></div></header>
       <section class="page-content" id="pageContent" aria-live="polite"></section>
-      <footer class="footer"><span>Mesa <b>·</b> Sistema de gestión gastronómica</span><span>Etapa 6 de 12 <i></i> Insumos e inventario · SQLite local</span></footer>
+      <footer class="footer"><span>Mesa <b>·</b> Sistema de gestión gastronómica</span><span>Versión 0.7.0 <i></i> SQLite local · CUP</span></footer>
     </main>
   </div>
   <script type="module" src="/app.js"></script>
@@ -47,5 +48,7 @@
   <script type="module" src="/src/accounts-ui.js"></script>
   <script type="module" src="/src/expenses-ui.js"></script>
   <script type="module" src="/src/inventory-ui.js"></script>
+  <script type="module" src="/src/final-modules.js"></script>
+  <script type="module" src="/src/dashboard.js"></script>
 </body>
 </html>
