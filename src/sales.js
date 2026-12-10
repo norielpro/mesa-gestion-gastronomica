@@ -9,6 +9,7 @@ export async function saleDetail(id){const x=await db(),s=await x.select("SELECT
 export async function saveSale({items,discount,paymentMethod,paidAmount,reference,notes}){
  const x=await db(),lines=items.map(i=>({name:String(i.name||'').trim(),qty:Number(i.qty),price:cents(i.price),inventoryItemId:i.inventoryItemId?Number(i.inventoryItemId):null}));
  if(!lines.length||lines.some(i=>!i.name||!Number.isFinite(i.qty)||i.qty<=0||i.price<0||(i.inventoryItemId!==null&&!Number.isInteger(i.inventoryItemId))))throw Error('Completa los productos, cantidades y precios.');
+ for(const i of lines){if(i.inventoryItemId!==null){const linked=await x.select('SELECT id FROM inventory_items WHERE id=$1 AND is_active=1',[i.inventoryItemId]);if(!linked.length)throw Error('Uno de los insumos seleccionados no está activo en el inventario.');}}
  const subtotal=lines.reduce((a,i)=>a+Math.round(i.qty*i.price),0),disc=cents(discount),total=subtotal-disc,paid=cents(paidAmount);
  if(disc<0||disc>subtotal)throw Error('El descuento no puede superar el subtotal.');
  if(paid<=0||paid>total)throw Error('El importe recibido debe ser mayor que cero y no superar el total.');
