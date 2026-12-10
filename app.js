@@ -1,3 +1,5 @@
+import { initializeDatabase } from './src/database.js';
+
 const routes = {
   dashboard: { title: 'Resumen', eyebrow: 'VISTA GENERAL', heading: 'Resumen general', description: 'Una visión clara del movimiento de tu negocio.', phase: 1 },
   ventas: { title: 'Ventas', heading: 'Ventas', description: 'Registro y seguimiento de las ventas del restaurante.', phase: 3, icon: '↗' },
@@ -28,7 +30,7 @@ function dashboardView() {
       <section class="panel"><div class="panel-head"><div><h2>Movimiento del negocio</h2><div class="panel-sub">Resumen de actividad</div></div><span class="phase-tag">Próximamente</span></div><div class="empty-chart"><div class="chart-placeholder"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><small>El gráfico estará disponible cuando se registren ventas.</small></div></section>
       <section class="panel"><div class="panel-head"><div><h2>Actividad reciente</h2><div class="panel-sub">Últimos movimientos registrados</div></div></div><div class="activity-empty"><div><div class="activity-icon">◷</div><strong>Todo está tranquilo por aquí</strong><br>Cuando registres operaciones, aparecerán en esta sección.</div></div></section>
     </div>
-    <section class="welcome-card"><div><h3>Tu espacio de trabajo está preparado</h3><p>La estructura inicial está lista. Iremos activando cada módulo por etapas para mantener la información organizada y confiable.</p></div><span class="welcome-badge">● Sistema preparado para uso local</span></section>`;
+    <section class="welcome-card"><div><h3>Tu espacio de trabajo está preparado</h3><p>La base local está preparada en CUP. Iremos activando cada módulo por etapas, conservando la trazabilidad de las operaciones.</p></div><span class="welcome-badge">● <span id="databaseStatus">SQLite local: verificando…</span></span></section>`;
 }
 function moduleView(key, item) {
   return `<div class="page-heading"><div><div class="eyebrow">MÓDULO DEL SISTEMA</div><h1>${item.heading}</h1><p>${item.description}</p></div></div><section class="panel module-placeholder"><div><div class="module-icon">${item.icon}</div><h2>Este módulo aún no está activado</h2><p>Estamos construyendo el sistema por etapas. Esta sección se implementará en la etapa ${item.phase}, respetando la arquitectura y las reglas contables definidas para el proyecto.</p><span class="phase-tag">Planificado · Etapa ${item.phase} de 12</span></div></section>`;
@@ -53,4 +55,16 @@ if (localStorage.getItem('mesa-theme') === 'dark') { document.body.classList.add
 const now = new Date();
 document.getElementById('today').textContent = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(now);
 render();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+const databaseStatus = document.getElementById('databaseStatus');
+initializeDatabase().then(result => {
+  if (!databaseStatus) return;
+  databaseStatus.textContent = result.available
+    ? 'SQLite local conectada · CUP'
+    : 'SQLite se activa en la aplicación de escritorio';
+}).catch(error => {
+  console.error('No se pudo inicializar la base de datos local:', error);
+  if (databaseStatus) databaseStatus.textContent = 'No se pudo abrir la base de datos local';
+});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
