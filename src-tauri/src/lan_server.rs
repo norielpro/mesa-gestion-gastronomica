@@ -122,7 +122,7 @@ fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]
     let _ = stream.write_all(body);
 }
 
-const STATUS_PAGE: &str = r#"<!doctype html>
+const STATUS_PAGE: &str = r##"<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -138,4 +138,4 @@ const STATUS_PAGE: &str = r#"<!doctype html>
   </style>
 </head>
 <body><main><div class="mark">✓</div><h1>Contabilidad MenuCraft</h1><p>La computadora está preparada para comunicarse con los teléfonos de este establecimiento.</p><div class="status"><span class="dot"></span> Servidor local activo</div><small>Etapa 1 · Conexión por red local</small></main></body>
-</html>"#;
+</html>"##;
