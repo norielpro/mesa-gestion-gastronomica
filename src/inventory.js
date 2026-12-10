@@ -51,6 +51,10 @@ export async function updateInventoryItem({id,sku,name,description,categoryId,un
  const x=await db(),n=String(name||'').trim(),min=num(minimumStock),price=Math.round(num(salePrice)*100);
  if(!id||n.length<2)throw Error('Completa el nombre del insumo.');
  if(min<0||price<0||!Number.isFinite(min)||!Number.isFinite(price))throw Error('Revisa el stock mínimo y el precio.');
+ const existing=await x.select('SELECT unit_id FROM inventory_items WHERE id=$1',[id]);
+ if(!existing.length)throw Error('No se encontró el insumo.');
+ if(Number(existing[0].unit_id)!==Number(unitId)){const movements=await x.select('SELECT COUNT(*) n FROM inventory_movements WHERE inventory_item_id=$1',[id]);if(Number(movements[0]?.n||0)>0)throw Error('No se puede cambiar la unidad de un insumo que ya tiene movimientos en el Kardex.');}
+ if(!['INGREDIENT','BEVERAGE','PACKAGING','RESALE','OTHER'].includes(itemType))throw Error('Tipo de insumo no válido.');
  const units=await x.select('SELECT decimal_places FROM units_of_measure WHERE id=$1 AND is_active=1',[unitId]);
  if(!units.length)throw Error('La unidad seleccionada no está activa.');
  const precision=10**Number(units[0].decimal_places);
