@@ -11,7 +11,7 @@ export async function listInventoryItems({activeOnly=true,categoryId=null,search
  const x=await db(),where=[],args=[];
  if(activeOnly)where.push('i.is_active=1');
  if(categoryId){args.push(categoryId);where.push('i.category_id=$'+args.length);}
- if(search.trim()){args.push('%'+search.trim()+'%');where.push('(i.name LIKE $'+args.length+' OR COALESCE(i.sku,'') LIKE $'+args.length+')');}
+ if(search.trim()){args.push('%'+search.trim()+'%');where.push("(i.name LIKE $"+args.length+" OR COALESCE(i.sku,'') LIKE $"+args.length+")");}
  return x.select(`SELECT i.id,i.sku,i.name,i.description,i.category_id,c.name category_name,i.unit_id,u.name unit_name,u.abbreviation unit_abbreviation,u.decimal_places,i.item_type,i.minimum_stock,i.current_cost_cents,i.sale_price_cents,i.is_active,i.notes,
  ${STOCK_SQL} current_stock,
  CAST(ROUND((${STOCK_SQL})*i.current_cost_cents) AS INTEGER) stock_value_cents
