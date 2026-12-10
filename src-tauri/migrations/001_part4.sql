@@ -103,3 +103,22 @@ FOR EACH ROW WHEN EXISTS (SELECT 1 FROM financial_movements WHERE account_id = O
 BEGIN
   SELECT RAISE(ABORT, 'SALDO_INICIAL_INMUTABLE: ya existen movimientos');
 END;
+
+CREATE TRIGGER IF NOT EXISTS audit_sale_payments_insert AFTER INSERT ON sale_payments BEGIN
+  INSERT INTO audit_log(table_name,record_id,action,new_values,user_id) VALUES('sale_payments',NEW.id,'INSERT',json_object('sale_id',NEW.sale_id,'account_id',NEW.account_id,'payment_method',NEW.payment_method,'amount_cents',NEW.amount_cents,'status',NEW.status),NEW.created_by);
+END;
+CREATE TRIGGER IF NOT EXISTS audit_sale_payments_update AFTER UPDATE ON sale_payments BEGIN
+  INSERT INTO audit_log(table_name,record_id,action,old_values,new_values,user_id) VALUES('sale_payments',OLD.id,'UPDATE',json_object('status',OLD.status,'amount_cents',OLD.amount_cents),json_object('status',NEW.status,'amount_cents',NEW.amount_cents),NEW.created_by);
+END;
+CREATE TRIGGER IF NOT EXISTS audit_financial_movements_update AFTER UPDATE ON financial_movements BEGIN
+  INSERT INTO audit_log(table_name,record_id,action,old_values,new_values,user_id) VALUES('financial_movements',OLD.id,'UPDATE',json_object('status',OLD.status),json_object('status',NEW.status),NEW.created_by);
+END;
+CREATE TRIGGER IF NOT EXISTS trg_financial_movement_no_delete BEFORE DELETE ON financial_movements BEGIN
+  SELECT RAISE(ABORT, 'MOVIMIENTO_NO_ELIMINABLE: anule el movimiento para conservar la auditoria');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_inventory_movement_no_delete BEFORE DELETE ON inventory_movements BEGIN
+  SELECT RAISE(ABORT, 'MOVIMIENTO_INVENTARIO_NO_ELIMINABLE: conserve la trazabilidad');
+END;
+CREATE TRIGGER IF NOT EXISTS audit_inventory_movements_update AFTER UPDATE ON inventory_movements BEGIN
+  INSERT INTO audit_log(table_name,record_id,action,old_values,new_values,user_id) VALUES('inventory_movements',OLD.id,'UPDATE',json_object('quantity',OLD.quantity,'movement_type',OLD.movement_type),json_object('quantity',NEW.quantity,'movement_type',NEW.movement_type),NEW.created_by);
+END;
