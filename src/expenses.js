@@ -9,7 +9,7 @@ async function db(){const r=await initializeDatabase();if(!r.available)throw Err
 export async function listExpenseCategories(){
  const x=await db();
  for(const name of DEFAULT_CATEGORIES) await x.execute('INSERT OR IGNORE INTO expense_categories(name,is_active) VALUES($1,1)',[name]);
- return x.select("SELECT id,name FROM expense_categories WHERE is_active=1 ORDER BY CASE name WHEN 'Insumos' THEN 1 WHEN 'Útiles' THEN 2 WHEN 'Mantenimiento' THEN 3 WHEN 'Transporte' THEN 4 WHEN 'Servicios' THEN 5 WHEN 'Otros' THEN 6 ELSE 7 END,name");
+ return x.select("SELECT id,name FROM expense_categories WHERE is_active=1 AND name IN ('Insumos','Útiles','Mantenimiento','Transporte','Servicios','Otros') ORDER BY CASE name WHEN 'Insumos' THEN 1 WHEN 'Útiles' THEN 2 WHEN 'Mantenimiento' THEN 3 WHEN 'Transporte' THEN 4 WHEN 'Servicios' THEN 5 WHEN 'Otros' THEN 6 END");
 }
 export async function listExpenses({from=null,to=null,categoryId=null,accountId=null,status='ALL'}={}){
  const x=await db(),where=[],args=[];
