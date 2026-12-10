@@ -1,0 +1,40 @@
+name: Publicar release de Mesa
+on:
+  workflow_run:
+    workflows: ["Build Mesa para Windows"]
+    types: [completed]
+    branches: [main, master]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar instaladores de la compilación
+        uses: actions/download-artifact@v4
+        with:
+          name: Mesa-Windows-0.7.1
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: release-files
+      - name: Verificar archivos
+        shell: bash
+        run: |
+          find release-files -maxdepth 4 -type f -print
+          test -f release-files/nsis/Mesa_0.7.1_x64-setup.exe
+          test -f release-files/msi/Mesa_0.7.1_x64_en-US.msi
+      - name: Crear Release y publicar instaladores
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh release create v0.7.1 \
+            release-files/nsis/Mesa_0.7.1_x64-setup.exe \
+            release-files/msi/Mesa_0.7.1_x64_en-US.msi \
+            --title "MESA 0.7.1" \
+            --notes "Primera versión distribuible de MESA para Windows. Incluye instalador NSIS (.exe) y paquete MSI. Moneda CUP; aplicación de escritorio local." \
+            --target "$TARGET_SHA"
