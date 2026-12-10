@@ -1,0 +1,10 @@
+{
+  "name": "Mesa — Gestión gastronómica",
+  "short_name": "Mesa",
+  "description": "Sistema local de gestión para restaurantes y cafeterías.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#182a29",
+  "lang": "es"
+}
