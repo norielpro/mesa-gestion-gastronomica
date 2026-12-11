@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { initializeDatabase } from './src/database.js';
 
 const routes = {
@@ -32,6 +33,88 @@ function dashboardView() {
     </div>
     <section class="welcome-card"><div><h3>Tu espacio de trabajo está preparado</h3><p>La base local está preparada en CUP. Iremos activando cada módulo por etapas, conservando la trazabilidad de las operaciones.</p></div><span class="welcome-badge">● <span id="databaseStatus">SQLite local: verificando…</span></span></section>`;
 }
+function configurationView() {
+  return `
+    <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN LOCAL</div><h1>Configuración</h1><p>Administra el acceso de los vendedores que trabajan desde los teléfonos del establecimiento.</p></div></div>
+    <section class="panel" style="margin-bottom:18px">
+      <div class="panel-head"><div><h2>Servidor de la red local</h2><div class="panel-sub">La computadora debe permanecer encendida y MenuCraft abierto.</div></div><span class="phase-tag">LAN</span></div>
+      <div id="lanServerStatus" class="seller-admin-note">Consultando servidor…</div>
+    </section>
+    <div class="dashboard-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <section class="panel">
+        <div class="panel-head"><div><h2>Crear vendedor</h2><div class="panel-sub">Cada persona tendrá su propio usuario y contraseña.</div></div></div>
+        <form id="sellerForm">
+          <label class="field"><span>Nombre completo</span><input name="full_name" required minlength="2" maxlength="80" autocomplete="name"></label>
+          <label class="field"><span>Nombre de usuario</span><input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" autocomplete="off"></label>
+          <label class="field"><span>Contraseña inicial</span><input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+          <button class="primary-btn" type="submit" id="createSellerButton">＋ Crear acceso</button>
+          <div id="sellerAdminMessage" role="status" class="seller-admin-note"></div>
+        </form>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><h2>Vendedores registrados</h2><div class="panel-sub">Activa, desactiva o restablece sus contraseñas.</div></div><button class="secondary-btn" id="reloadSellers" type="button">↻</button></div>
+        <div id="sellerList" class="seller-list">Cargando vendedores…</div>
+      </section>
+    </div>
+    <section class="panel" style="margin-top:18px"><h2>Seguridad de la red</h2><p class="panel-sub">Usa una Wi-Fi privada protegida con contraseña. No conectes esta función a una red pública o de invitados, no abras el puerto 8765 en el router y permite el acceso solo en redes privadas de Windows. Las sesiones vencen a las 12 horas y se invalidan al desactivar o cambiar la contraseña de un vendedor.</p></section>
+    <style>
+      .seller-admin-note{font-size:12px;color:#64736a;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
+      .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;gap:8px}
+      .seller-row strong{font-size:13px}.seller-row small{font-size:11px;color:#7b8981}.seller-actions{display:flex;gap:7px;flex-wrap:wrap}
+      .seller-actions button{border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:8px 10px;font-size:11px}
+      .seller-actions button.danger{color:#9b4038;border-color:#ecd9d6;background:#fffafa}
+      .field{display:grid;gap:6px;margin:12px 0}.field span{font-size:12px;font-weight:650;color:#526259}.field input{width:100%;padding:12px;border:1px solid #dfe7e1;border-radius:10px;font:inherit}
+      @media(max-width:720px){.dashboard-grid[style]{grid-template-columns:1fr!important}}
+    </style>`;
+}
+async function bindSellerSettings() {
+  const list = document.getElementById('sellerList');
+  const status = document.getElementById('lanServerStatus');
+  if (!window.__TAURI_INTERNALS__) {
+    status.textContent = 'La administración de vendedores está disponible desde la aplicación de escritorio.';
+    list.textContent = 'Abre Contabilidad MenuCraft en la computadora principal.';
+    return;
+  }
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function refresh() {
+    const info = await invoke('get_lan_server_info');
+    status.innerHTML = info.running
+      ? '<strong>' + escape(info.message) + '</strong><br>Dirección para los teléfonos: <strong>' + escape(info.url || 'No disponible') + '/vendedor</strong><br>Comparte esta dirección solo con los vendedores autorizados.'
+      : escape(info.message || 'El servidor LAN no está disponible.');
+    const sellers = await invoke('list_lan_sellers');
+    list.innerHTML = sellers.length ? sellers.map(user => '<article class="seller-row"><div><strong>' + escape(user.full_name) + '</strong> ' + (user.is_active ? '<span class="phase-tag">Activo</span>' : '<span class="phase-tag">Inactivo</span>') + '<br><small>@' + escape(user.username) + ' · Último acceso: ' + escape(user.last_login_at || 'Nunca') + '</small></div><div class="seller-actions"><button type="button" data-reset="' + user.id + '">Cambiar contraseña</button><button type="button" class="' + (user.is_active ? 'danger' : '') + '" data-toggle="' + user.id + '" data-active="' + user.is_active + '">' + (user.is_active ? 'Desactivar' : 'Activar') + '</button></div></article>').join('') : '<div class="seller-admin-note">Todavía no has creado vendedores.</div>';
+  }
+  document.getElementById('sellerForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget, button = document.getElementById('createSellerButton'), message = document.getElementById('sellerAdminMessage');
+    const data = new FormData(form);
+    button.disabled = true; message.textContent = 'Creando acceso…';
+    try {
+      await invoke('create_lan_seller', { username: data.get('username'), fullName: data.get('full_name'), password: data.get('password') });
+      form.reset(); message.textContent = 'Vendedor creado. Entrégale su usuario y contraseña de forma privada.';
+      await refresh();
+    } catch (error) { message.textContent = String(error); }
+    finally { button.disabled = false; }
+  });
+  document.getElementById('reloadSellers').addEventListener('click', () => refresh().catch(error => { list.textContent = String(error); }));
+  list.addEventListener('click', async event => {
+    const reset = event.target.closest('[data-reset]'), toggle = event.target.closest('[data-toggle]');
+    try {
+      if (reset) {
+        const password = window.prompt('Escribe la nueva contraseña (mínimo 8 caracteres).');
+        if (password === null) return;
+        await invoke('set_lan_seller_password', { userId: Number(reset.dataset.reset), password });
+      } else if (toggle) {
+        const active = toggle.dataset.active !== 'true';
+        if (!window.confirm(active ? '¿Activar este vendedor?' : '¿Desactivar este vendedor?')) return;
+        await invoke('set_lan_seller_active', { userId: Number(toggle.dataset.toggle), active });
+      } else return;
+      await refresh();
+    } catch (error) { window.alert(String(error)); }
+  });
+  refresh().catch(error => { status.textContent = String(error); list.textContent = 'No se pudieron cargar los vendedores.'; });
+}
+
 function moduleView(key, item) {
   return `<div class="page-heading"><div><div class="eyebrow">MÓDULO DEL SISTEMA</div><h1>${item.heading}</h1><p>${item.description}</p></div></div><section class="panel module-placeholder"><div><div class="module-icon">${item.icon}</div><h2>Este módulo aún no está activado</h2><p>Estamos construyendo el sistema por etapas. Esta sección se implementará en la etapa ${item.phase}, respetando la arquitectura y las reglas contables definidas para el proyecto.</p><span class="phase-tag">Planificado · Etapa ${item.phase} de 12</span></div></section>`;
 }
@@ -39,7 +122,8 @@ function render() {
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
   crumb.textContent = item.title;
-  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : moduleView(key, item);
+  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : moduleView(key, item));
+  if (key === 'configuracion') bindSellerSettings();
   document.querySelectorAll('.nav-link[data-route]').forEach(link => link.classList.toggle('active', link.dataset.route === key));
   sidebar.classList.remove('open');
 }
