@@ -54,9 +54,47 @@ def main():
         assert account_balance == 85000, f"El pago no descontó el banco: {account_balance}"
         assert debt_balance == 35000, f"El saldo de la deuda es incorrecto: {debt_balance}"
 
+        # Prueba integrada de venta LAN: stock, cobro, auditoría e idempotencia.
+        db.execute("""INSERT INTO users(username,full_name,password_hash,role,is_active,must_change_password)
+                      VALUES('vendedor_test','Vendedor de prueba','hash-de-prueba','CASHIER',1,0)""")
+        seller_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents,is_active)
+                      VALUES('Producto LAN',1,'RESALE',5,50,100,1)""")
+        product_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO financial_accounts(name,account_type,opening_balance_cents)
+                      VALUES('Caja LAN prueba','CASH',100000)""")
+        cash_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,created_by)
+                      VALUES('VTA-LAN-TEST','2026-12-10T12:00:00',200,0,0,200,'DRAFT',?)""", (seller_id,))
+        sale_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO sale_items(sale_id,inventory_item_id,item_name_snapshot,quantity,unit_price_cents,cost_cents,line_discount_cents,line_total_cents)
+                      VALUES(?,?, 'Producto LAN',2,100,0,0,200)""", (sale_id, product_id))
+        db.execute("UPDATE sales SET status='COMPLETED' WHERE id=?", (sale_id,))
+        db.execute("""INSERT INTO sale_payments(sale_id,account_id,payment_method,amount_cents,paid_at,status,created_by)
+                      VALUES(?,?,'CASH',200,'2026-12-10T12:00:00','POSTED',?)""", (sale_id, cash_id, seller_id))
+        db.execute("""INSERT INTO lan_sale_requests(request_id,seller_id,sale_id)
+                      VALUES('request-lan-test',?,?)""", (seller_id, sale_id))
+        stock_after = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
+                      FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""",
+                      (product_id, product_id)).fetchone()[0]
+        assert stock_after == 3, f"La venta LAN no descontó el inventario: {stock_after}"
+        movement_seller = db.execute("""SELECT created_by FROM inventory_movements
+                      WHERE origin_table='sale_items' AND origin_id=(SELECT id FROM sale_items WHERE sale_id=?)""",
+                      (sale_id,)).fetchone()[0]
+        assert movement_seller == seller_id, "El Kardex no conserva el vendedor que registró la venta"
+        sale_audit = db.execute("SELECT user_id FROM audit_log WHERE table_name='sales' AND record_id=? ORDER BY id DESC LIMIT 1",
+                                (str(sale_id),)).fetchone()[0]
+        assert sale_audit == seller_id, "La auditoría de la venta no identifica al vendedor"
+        try:
+            db.execute("INSERT INTO lan_sale_requests(request_id,seller_id,sale_id) VALUES('request-lan-test',?,?)",
+                       (seller_id, sale_id))
+            raise AssertionError("Se permitió repetir el identificador idempotente")
+        except sqlite3.IntegrityError:
+            pass
+
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–004, idempotencia LAN, Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–004, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
         return 0
     finally:
         db.close()
