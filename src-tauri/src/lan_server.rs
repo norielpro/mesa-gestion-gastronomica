@@ -347,6 +347,13 @@ impl HttpResponse {
             body: body.as_bytes().to_vec(),
         }
     }
+    fn image(body: Vec<u8>) -> Self {
+        Self {
+            status: "200 OK",
+            content_type: "image/webp",
+            body,
+        }
+    }
 }
 
 fn write_response(stream: &mut TcpStream, response: HttpResponse) {
@@ -361,6 +368,11 @@ fn write_response(stream: &mut TcpStream, response: HttpResponse) {
 }
 
 async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse {
+    if request.method == "GET" {
+        if let Some(id) = request.path.strip_prefix("/images/").and_then(|value| value.parse::<i64>().ok()) {
+            return api_product_image(id, &state).await;
+        }
+    }
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/") => HttpResponse::html(STATUS_PAGE),
         ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),
@@ -567,9 +579,27 @@ async fn api_seller_summary(state: &LanAppState, session: SellerSession) -> Http
     }))
 }
 
+async fn api_product_image(id: i64, state: &LanAppState) -> HttpResponse {
+    if id <= 0 {
+        return HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Imagen no encontrada."}));
+    }
+    match sqlx::query("SELECT image_data,image_mime FROM inventory_items WHERE id=? AND image_data IS NOT NULL")
+        .bind(id).fetch_optional(&state.pool).await {
+        Ok(Some(row)) => {
+            let mime: Option<String> = row.get("image_mime");
+            let data: Option<Vec<u8>> = row.get("image_data");
+            if mime.as_deref() == Some("image/webp") {
+                if let Some(bytes) = data { return HttpResponse::image(bytes); }
+            }
+            HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Imagen no disponible."}))
+        }
+        _ => HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Imagen no encontrada."})),
+    }
+}
+
 async fn api_catalog(state: &LanAppState) -> HttpResponse {
     let rows = sqlx::query(
-        "SELECT i.id,i.name,COALESCE(c.name,'Otros') AS category,u.abbreviation AS unit,u.decimal_places,i.sale_price_cents, \
+        "SELECT i.id,i.name,COALESCE(c.name,'Otros') AS category,u.abbreviation AS unit,u.decimal_places,i.sale_price_cents,i.image_updated_at, \
          (i.opening_quantity + COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.quantity ELSE -m.quantity END) FROM inventory_movements m WHERE m.inventory_item_id=i.id),0)) AS stock \
          FROM inventory_items i \
          JOIN units_of_measure u ON u.id=i.unit_id \
@@ -588,7 +618,8 @@ async fn api_catalog(state: &LanAppState) -> HttpResponse {
                 "unit":row.get::<String,_>("unit"),
                 "stock":row.get::<f64,_>("stock"),
                 "decimal_places":row.get::<i64,_>("decimal_places"),
-                "sale_price_cents":row.get::<i64,_>("sale_price_cents")
+                "sale_price_cents":row.get::<i64,_>("sale_price_cents"),
+                "image_url":row.get::<Option<String>,_>("image_updated_at").map(|stamp| format!("/images/{}?v={}", row.get::<i64,_>("id"), stamp))
             })).collect();
             HttpResponse::json("200 OK", json!({"ok":true,"items":items}))
         }
