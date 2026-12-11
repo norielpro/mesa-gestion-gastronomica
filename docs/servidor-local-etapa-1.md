@@ -1,60 +1,72 @@
 # Servidor local de Contabilidad MenuCraft
 
-## Etapa 1 y 2: conexión LAN y acceso desde el teléfono
+## Arquitectura
 
-Al iniciar la aplicación de escritorio, MenuCraft levanta un servidor HTTP local en el puerto **8765**, escuchando en las interfaces de red de la computadora.
+La computadora principal ejecuta Contabilidad MenuCraft y mantiene la única base de datos SQLite. Al abrirse la aplicación, inicia un servidor HTTP local en el puerto **8765**. Los teléfonos acceden desde el navegador mediante la misma red Wi-Fi; no instalan una aplicación y no necesitan Internet.
 
-Rutas disponibles:
-- `/`: confirma que el servidor está activo y enlaza con el acceso de vendedor.
-- `/vendedor`: página móvil de bienvenida que confirma la conexión del teléfono con la computadora.
-- `/api/health`: respuesta JSON de diagnóstico.
+La base SQLite no se comparte como archivo ni se abre desde los teléfonos. El servidor valida cada solicitud y escribe las operaciones mediante el mismo pool SQLite que utiliza la aplicación de escritorio.
 
-Esta etapa **no expone SQLite, ventas, inventario ni información privada**. La pantalla móvil confirma la conexión, pero todavía no permite registrar ventas. La autenticación y las operaciones comerciales se implementarán antes de habilitar escrituras en la base de datos.
+## Conexión desde un teléfono
 
-## Prueba desde un teléfono
-
-1. Conecta la computadora y el teléfono a la misma red Wi-Fi.
+1. Conecta la computadora y todos los teléfonos a la misma red Wi-Fi privada.
 2. Abre Contabilidad MenuCraft en la computadora y mantenla abierta durante el horario de trabajo.
-3. En Windows abre Símbolo del sistema, ejecuta `ipconfig` y busca la dirección IPv4 del adaptador Wi-Fi (por ejemplo, `192.168.1.20`).
+3. En Windows ejecuta `ipconfig` y localiza la dirección IPv4 del adaptador Wi-Fi (por ejemplo, `192.168.1.20`).
 4. En el teléfono abre `http://DIRECCION-IP-DE-LA-PC:8765/vendedor`.
-5. Debe aparecer la pantalla **“Tu punto de venta, en el teléfono”** y el estado de conexión establecido.
+5. El vendedor inicia sesión con su usuario y contraseña personales.
 
-También puedes abrir `http://DIRECCION-IP-DE-LA-PC:8765` para ver el estado general o `http://DIRECCION-IP-DE-LA-PC:8765/api/health` para el diagnóstico.
+La dirección exacta del servidor también aparece en **Configuración → Servidor de la red local**.
 
-## Windows y red
+## Administración de vendedores
 
-- Permite Contabilidad MenuCraft en el Firewall de Windows para redes **privadas**.
-- No habilites el acceso en redes públicas.
-- La PC y los teléfonos deben estar en la misma red y el router no debe tener activado el aislamiento de clientes/AP isolation.
-- No se requiere Internet ni un servicio en la nube.
-- El puerto TCP utilizado es 8765.
-- El servidor atiende las conexiones en hilos separados para que un teléfono lento no bloquee a los demás.
+Desde Contabilidad MenuCraft en la computadora abre **Configuración**:
+- Crea un acceso con nombre completo, nombre de usuario y contraseña inicial.
+- Cada vendedor se guarda como usuario con rol `CASHIER`.
+- Puedes desactivar o reactivar un acceso.
+- Puedes restablecer su contraseña; al hacerlo se invalidan sus sesiones activas.
+- Los usuarios y contraseñas se guardan en la tabla `users`; las contraseñas se protegen con Argon2 y no se almacenan en texto legible.
 
-Si el puerto está ocupado, el servidor informa el error y la aplicación de escritorio continúa iniciando normalmente.
+La administración de vendedores se realiza desde la computadora principal. No se ofrece una pantalla de administración contable en los teléfonos.
 
-## Próxima etapa
+## Etapa 5: autenticación y ventas en tiempo real
 
-Implementar la pantalla de venta móvil con catálogo y carrito, seguida de autenticación de vendedores y un endpoint seguro para guardar ventas en SQLite. La base de datos seguirá estando únicamente en la computadora principal.
+El punto de venta móvil incorpora:
+- Inicio y cierre de sesión individual.
+- Sesiones de 12 horas, guardadas en memoria en la computadora.
+- Catálogo de productos activos, con precio, categoría y unidad; se actualiza cada 15 segundos.
+- Búsqueda, carrito y selección del medio de cobro.
+- Registro de ventas en la base de datos central.
+- Número de venta generado por la computadora, no por el teléfono.
+- Validación en el servidor del precio vigente, producto activo, cantidad y existencia disponible.
+- Cobro en Caja para efectivo y en Banco para transferencias, pagos móviles y tarjetas.
+- Identificación del vendedor en la venta, el cobro y el movimiento de inventario.
+- Auditoría de inicio/cierre de sesión y operaciones.
+- Transacción SQLite con bloqueo de escritura para evitar que dos teléfonos consuman simultáneamente la misma existencia.
+- Identificador idempotente por solicitud: si se pierde la respuesta de red y el teléfono reintenta, no se duplica la venta.
 
+El teléfono envía identificadores de producto y cantidades; **no decide los precios**. La computadora vuelve a consultar los precios y existencias antes de confirmar. Si no hay stock, cuenta financiera activa o saldo suficiente para registrar el movimiento, la operación se rechaza y la transacción se revierte.
 
-## Etapa 3: interfaz móvil de ventas
+El carrito es temporal hasta pulsar **Confirmar venta**. La confirmación registra la venta y el cobro de forma atómica. El importe recibido puede ser parcial, y el sistema conserva el saldo pendiente.
 
-La ruta `/vendedor` ahora muestra la estructura móvil de punto de venta: búsqueda, filtros visuales, área de productos y resumen del pedido en CUP. La interfaz es adaptable a teléfonos y pantallas mayores.
+## Seguridad y límites de la red
 
-**Límite de esta entrega:** el catálogo real aún no se consulta desde SQLite y el botón de confirmar está deshabilitado. No se pueden crear ventas desde el teléfono en esta etapa. La siguiente tarea es conectar de forma segura los productos activos y sus precios desde la base de datos del equipo principal; después se implementarán sesión de vendedor y registro transaccional de ventas.
+- Usa una red Wi-Fi privada con contraseña robusta (WPA2 o WPA3); no uses Wi-Fi público ni red de invitados.
+- En el Firewall de Windows permite MenuCraft únicamente en redes **privadas**.
+- No abras ni redirijas el puerto 8765 en el router hacia Internet.
+- No actives el aislamiento de clientes/AP isolation si los teléfonos deben comunicarse con la PC.
+- La conexión LAN usa HTTP sin cifrado TLS. Por ello, debe utilizarse únicamente en una red privada y de confianza; no es adecuada para redes compartidas con personas desconocidas.
+- Las sesiones se guardan en memoria y se invalidan al cerrar la aplicación o reiniciar la computadora.
+- Si la PC se apaga, se cierra MenuCraft o se pierde el Wi-Fi, no se pueden registrar ventas desde los teléfonos.
+- El servidor no sustituye las copias de seguridad de la base SQLite.
 
+## Rutas de servicio
 
-## Etapa 4: catálogo real sincronizado por LAN
+- `/`: estado general del servidor.
+- `/vendedor`: punto de venta móvil.
+- `GET /api/health`: diagnóstico del servidor.
+- `POST /api/login`: autenticación.
+- `GET /api/me`: sesión actual.
+- `GET /api/catalog`: catálogo para vendedores autenticados.
+- `POST /api/sales`: registro transaccional de venta.
+- `POST /api/logout`: cierre de sesión.
 
-La aplicación de escritorio consulta SQLite y publica en memoria, mediante un comando Tauri, únicamente los campos comerciales necesarios para el punto de venta:
-- Identificador del producto.
-- Nombre.
-- Categoría.
-- Unidad de medida.
-- Precio de venta en centavos de CUP.
-
-El endpoint `GET /api/catalog` entrega esa lista a los teléfonos. La pantalla `/vendedor` carga los productos, permite buscar y filtrar por categoría, añadirlos al carrito y cambiar cantidades. El total se calcula en el teléfono.
-
-La lista se sincroniza al iniciar la base de datos, después de cambios de inventario y ventas en la computadora, y periódicamente cada 15 segundos. No se publican costos, movimientos contables ni cantidades exactas de existencias. Solo aparecen artículos activos con precio positivo y existencia mayor que cero.
-
-**Límite de seguridad:** el carrito es temporal en el teléfono y todavía no guarda ventas ni cobros. El endpoint de catálogo es de solo lectura. La autenticación de vendedores, validación final de precios/stock en el servidor y escritura transaccional se implementarán antes de habilitar confirmaciones.
+Las rutas comerciales requieren sesión válida; el servidor no expone consultas contables generales ni acceso directo a SQLite.
