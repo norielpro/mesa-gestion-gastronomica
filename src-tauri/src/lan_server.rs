@@ -347,6 +347,13 @@ impl HttpResponse {
             body: body.as_bytes().to_vec(),
         }
     }
+    fn asset(body: &'static str, content_type: &'static str) -> Self {
+        Self {
+            status: "200 OK",
+            content_type,
+            body: body.as_bytes().to_vec(),
+        }
+    }
     fn image(body: Vec<u8>) -> Self {
         Self {
             status: "200 OK",
@@ -375,7 +382,7 @@ async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse
     }
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/") => HttpResponse::html(STATUS_PAGE),
-        ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),
+        ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),\n        ("GET", "/sw.js") => HttpResponse::asset(include_str!("../../public/sw.js"), "application/javascript; charset=utf-8"),
         ("GET", "/api/health") => HttpResponse::json("200 OK", json!({
             "ok":true,"service":"Contabilidad MenuCraft LAN","message":"Servidor local activo"
         })),
@@ -869,5 +876,5 @@ $('paidAmount').addEventListener('input',()=>{$('paidAmount').dataset.edited='1'
 function showSaleMessage(message,ok){$('saleMessage').innerHTML='<div class="'+(ok?'success':'error')+'">'+esc(message)+'</div>';}
 $('confirmSale').addEventListener('click',async()=>{if(submitting||!cart.size||pendingBlocked)return;if(!pendingSale){const total=[...cart].reduce((sum,[id,q])=>{const p=products.find(x=>x.id===id);return sum+(p?Math.round(p.sale_price_cents*q):0);},0);const paid=Math.round(Number($('paidAmount').value)*100);if(!Number.isSafeInteger(paid)||paid<=0||paid>total){showSaleMessage('El importe recibido debe ser mayor que cero y no superar el total.',false);return;}pendingSale={request_id:newRequestId(),seller_id:seller.id,items:[...cart].map(([product_id,quantity])=>({product_id,quantity})),payment_method:$('paymentMethod').value,paid_amount_cents:paid,reference:$('reference').value.trim()||null};localStorage.setItem('mc_pending_sale',JSON.stringify(pendingSale));}submitting=true;$('confirmSale').disabled=true;$('confirmSale').textContent='Guardando venta…';try{const result=await api('/api/sales',{method:'POST',body:JSON.stringify(buildSaleRequest(pendingSale))});const balance=Number(result.balance_cents??(result.total_cents-result.paid_cents));showSaleMessage('Venta '+result.sale_number+' registrada. Total '+money(result.total_cents)+'. Cobrado '+money(result.paid_cents)+'.'+(balance?' Pendiente '+money(balance)+'.':''),true);cart.clear();pendingSale=null;localStorage.removeItem('mc_pending_sale');$('reference').value='';$('paidAmount').dataset.edited='';await loadCatalog();renderCart();}catch(error){if(error.status===400||error.status===422){pendingSale=null;localStorage.removeItem('mc_pending_sale');}showSaleMessage(error.message+(pendingSale?' Puedes volver a intentar sin duplicar la venta.':' Revisa el pedido y vuelve a confirmarlo.'),false);}finally{submitting=false;$('confirmSale').textContent=pendingSale?'Reintentar registro':'Confirmar venta';$('confirmSale').disabled=cart.size===0; }});
 async function boot(){if(!token){showLogin();return;}try{const data=await api('/api/me');seller=data.seller;await restorePending();showPos();await loadCatalog();await loadSellerSummary();if(pendingSale)$('confirmSale').textContent='Reintentar registro';if(pendingBlocked)showSaleMessage('Hay una venta pendiente de otro usuario en este teléfono. Cierra sesión e inicia con el vendedor que la comenzó.',false);else if(pendingSale)showSaleMessage('Hay una venta pendiente de confirmación. Pulsa Reintentar registro para consultar su resultado sin duplicarla.',false);}catch{logout(false);}}
-boot();setInterval(()=>{if(token&&!document.hidden){loadCatalog();loadSellerSummary();}},15000);
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}\nboot();setInterval(()=>{if(token&&!document.hidden){loadCatalog();loadSellerSummary();}},15000);
 </script></body></html>"##;
