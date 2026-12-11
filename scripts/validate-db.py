@@ -15,9 +15,9 @@ def main():
         initial = "".join((MIGRATIONS / f"001_part{i}.sql").read_text(encoding="utf-8") for i in range(1, 5))
         db.executescript(initial)
         db.executescript((MIGRATIONS / "002_inventory.sql").read_text(encoding="utf-8"))
-        db.executescript((MIGRATIONS / "003_final_modules.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "003_final_modules.sql").read_text(encoding="utf-8"))\n        db.executescript((MIGRATIONS / "004_lan_sales.sql").read_text(encoding="utf-8"))
 
-        required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements"}
+        required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required - present
         assert not missing, f"Faltan tablas: {sorted(missing)}"
@@ -56,7 +56,7 @@ def main():
 
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–003, Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–004, idempotencia LAN, Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
         return 0
     finally:
         db.close()
