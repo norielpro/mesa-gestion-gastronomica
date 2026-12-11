@@ -6,8 +6,9 @@ let catalogSyncTimer;
 
 /** Publica únicamente nombre, categoría, unidad y precio de artículos vendibles.
  * No comparte costos, movimientos, existencias exactas ni datos contables. */
-export async function refreshLanCatalog(db = await getDatabase()) {
-  if (!window.__TAURI_INTERNALS__ || !db) return 0;
+export async function refreshLanCatalog(db) {
+  if (!window.__TAURI_INTERNALS__) return 0;
+  if (!db) db = await getDatabase();
   const items = await db.select(`
     SELECT i.id, i.name, COALESCE(c.name,'Otros') AS category,
            u.abbreviation AS unit, i.sale_price_cents
