@@ -32,7 +32,7 @@ La administración de vendedores se realiza desde la computadora principal. No s
 El punto de venta móvil incorpora:
 - Inicio y cierre de sesión individual.
 - Sesiones de 12 horas, guardadas en memoria en la computadora.
-- Catálogo de productos activos, con precio, categoría y unidad; se actualiza cada 15 segundos.
+- Catálogo de productos activos, con precio, categoría y unidad; se actualiza cada 5 segundos.
 - Búsqueda, carrito y selección del medio de cobro.
 - Registro de ventas en la base de datos central.
 - Número de venta generado por la computadora, no por el teléfono.
@@ -54,7 +54,7 @@ El carrito es temporal hasta pulsar **Confirmar venta**. La confirmación regist
 - No abras ni redirijas el puerto 8765 en el router hacia Internet.
 - No actives el aislamiento de clientes/AP isolation si los teléfonos deben comunicarse con la PC.
 - La conexión LAN usa HTTP sin cifrado TLS. Por ello, debe utilizarse únicamente en una red privada y de confianza; no es adecuada para redes compartidas con personas desconocidas.
-- Las sesiones se guardan en memoria y se invalidan al cerrar la aplicación o reiniciar la computadora.
+- Las sesiones se guardan en memoria, vencen a las 12 horas y se invalidan al cerrar la aplicación o reiniciar la computadora. Se bloquean temporalmente los intentos de inicio de sesión después de ocho fallos en diez minutos por dirección IP.
 - Si la PC se apaga, se cierra MenuCraft o se pierde el Wi-Fi, no se pueden registrar ventas desde los teléfonos.
 - El servidor no sustituye las copias de seguridad de la base SQLite.
 
