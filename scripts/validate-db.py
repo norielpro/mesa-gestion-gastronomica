@@ -15,7 +15,8 @@ def main():
         initial = "".join((MIGRATIONS / f"001_part{i}.sql").read_text(encoding="utf-8") for i in range(1, 5))
         db.executescript(initial)
         db.executescript((MIGRATIONS / "002_inventory.sql").read_text(encoding="utf-8"))
-        db.executescript((MIGRATIONS / "003_final_modules.sql").read_text(encoding="utf-8"))\n        db.executescript((MIGRATIONS / "004_lan_sales.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "003_final_modules.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "004_lan_sales.sql").read_text(encoding="utf-8"))
 
         required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
