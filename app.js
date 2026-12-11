@@ -76,17 +76,31 @@ function configurationView() {
       .settings-tab{appearance:none;border:1px solid var(--border,#dfe7e1);background:var(--surface,#fff);color:var(--text,#34443b);border-radius:10px;padding:11px 16px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
       .settings-tab.active,.settings-tab[aria-selected="true"]{background:#eaf3ed;border-color:#b8d2c1;color:#24583f}
       .settings-panel[hidden]{display:none!important}
-      .settings-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-      .settings-info-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#e3eae5);font-size:13px}
+      .settings-tabs{position:relative;z-index:1}
+      .settings-panel{display:block;width:100%;min-width:0;clear:both}
+      .settings-panel[hidden]{display:none!important}
+      .settings-overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch;width:100%}
+      .settings-info-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#e3eae5);font-size:13px;flex-wrap:wrap}
       .settings-info-row span{color:#75827a}.settings-info-row strong{text-align:right;overflow-wrap:anywhere}.settings-note{margin-top:14px;line-height:1.6}
-      .settings-server-panel,.settings-guide-panel{margin-bottom:18px}.settings-security-panel{margin-top:18px}
-      .seller-admin-note{font-size:12px;color:#64736a;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
-      .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}#copySellerPhoneUrl{margin-top:10px}
-      .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 156px auto;align-items:center;gap:12px;min-width:0}.seller-row>div:first-child{min-width:0;overflow-wrap:anywhere}.seller-qr-wrap{display:grid;justify-items:center;gap:5px}.seller-qr{display:block;width:156px;height:156px;max-width:100%;border:1px solid #e3eae5;border-radius:8px}.seller-qr-wrap small{font-size:10px;color:#7b8981;text-align:center;max-width:160px}
-      .config-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.config-grid>.panel{min-width:0}.seller-row strong{font-size:13px}.seller-row small{font-size:11px;color:#7b8981}.seller-actions{display:flex;gap:7px;flex-wrap:wrap}.seller-actions button{border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:8px 10px;font-size:11px}.seller-actions button.danger{color:#9b4038;border-color:#ecd9d6;background:#fffafa}
-      .field{display:grid;gap:6px;margin:12px 0}.field span{font-size:12px;font-weight:650;color:#526259}.field input{width:100%;padding:12px;border:1px solid #dfe7e1;border-radius:10px;font:inherit}
-      @media(max-width:900px){.settings-overview-grid,.config-grid{grid-template-columns:1fr}.seller-row{grid-template-columns:minmax(0,1fr) 140px}.seller-qr{width:140px;height:140px}.seller-actions{grid-column:1/-1}}
-      @media(max-width:520px){.seller-row{grid-template-columns:1fr}.seller-qr-wrap{justify-items:start}.seller-actions{grid-column:auto}.settings-tab{flex:1;min-width:0}}
+      .settings-server-panel,.settings-guide-panel{margin:0 0 14px;width:100%;min-width:0}.settings-security-panel{margin-top:14px;width:100%;min-width:0}
+      .seller-admin-note{font-size:12px;color:#64736a;line-height:1.6;margin-top:10px;overflow-wrap:anywhere;word-break:break-word}
+      .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}#copySellerPhoneUrl{margin-top:12px}
+      .config-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;align-items:stretch;width:100%;min-width:0}
+      .config-grid>.panel{width:100%;min-width:0;max-width:100%;overflow:hidden}
+      .seller-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0}
+      .seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 124px;align-items:start;gap:12px;width:100%;min-width:0;overflow:hidden}
+      .seller-row>div:first-child{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+      .seller-qr-wrap{display:grid;justify-items:center;align-content:start;gap:6px;min-width:0}
+      .seller-qr{display:block;width:124px;height:124px;max-width:100%;border:1px solid #e3eae5;border-radius:8px}
+      .seller-qr-wrap small{font-size:10px;color:#7b8981;text-align:center;max-width:124px;line-height:1.4}
+      .seller-row strong{font-size:13px}.seller-row small{font-size:11px;color:#7b8981}
+      .seller-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%;min-width:0}
+      .seller-actions button{min-height:40px;border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:9px 12px;font-size:12px;white-space:normal}
+      .seller-actions button.danger{color:#9b4038;border-color:#ecd9d6;background:#fffafa}
+      .field{display:grid;gap:6px;margin:12px 0}.field span{font-size:12px;font-weight:650;color:#526259}.field input{width:100%;min-width:0;padding:12px;border:1px solid #dfe7e1;border-radius:10px;font:inherit}
+      #sellerForm{width:100%;min-width:0}#sellerForm .primary-btn{min-height:42px}
+      @media(max-width:520px){.settings-tabs{display:grid;grid-template-columns:1fr 1fr}.settings-tab{width:100%;min-width:0;padding:12px 8px}.seller-row{grid-template-columns:minmax(0,1fr) 104px;padding:10px;gap:9px}.seller-qr{width:104px;height:104px}.seller-actions{grid-column:1/-1}.seller-actions button{flex:1 1 100%}.settings-info-row{display:grid;grid-template-columns:1fr;gap:4px}.settings-info-row strong{text-align:left}}
+      @media(max-width:350px){.seller-row{grid-template-columns:minmax(0,1fr)}.seller-qr-wrap{justify-items:start}.seller-actions{grid-column:auto}}
     </style>`;
 }
 async function bindSellerSettings() {
