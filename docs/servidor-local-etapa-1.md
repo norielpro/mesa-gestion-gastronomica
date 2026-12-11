@@ -35,3 +35,10 @@ Si el puerto está ocupado, el servidor informa el error y la aplicación de esc
 ## Próxima etapa
 
 Implementar la pantalla de venta móvil con catálogo y carrito, seguida de autenticación de vendedores y un endpoint seguro para guardar ventas en SQLite. La base de datos seguirá estando únicamente en la computadora principal.
+
+
+## Etapa 3: interfaz móvil de ventas
+
+La ruta `/vendedor` ahora muestra la estructura móvil de punto de venta: búsqueda, filtros visuales, área de productos y resumen del pedido en CUP. La interfaz es adaptable a teléfonos y pantallas mayores.
+
+**Límite de esta entrega:** el catálogo real aún no se consulta desde SQLite y el botón de confirmar está deshabilitado. No se pueden crear ventas desde el teléfono en esta etapa. La siguiente tarea es conectar de forma segura los productos activos y sus precios desde la base de datos del equipo principal; después se implementarán sesión de vendedor y registro transaccional de ventas.
