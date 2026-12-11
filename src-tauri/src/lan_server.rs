@@ -382,7 +382,8 @@ async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse
     }
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/") => HttpResponse::html(STATUS_PAGE),
-        ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),\n        ("GET", "/sw.js") => HttpResponse::asset(include_str!("../../public/sw.js"), "application/javascript; charset=utf-8"),
+        ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),
+        ("GET", "/sw.js") => HttpResponse::asset(include_str!("../../public/sw.js"), "application/javascript; charset=utf-8"),
         ("GET", "/api/health") => HttpResponse::json("200 OK", json!({
             "ok":true,"service":"Contabilidad MenuCraft LAN","message":"Servidor local activo"
         })),
