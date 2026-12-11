@@ -749,6 +749,13 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             .bind(account_type).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
             .ok_or_else(|| if account_type == "CASH" { "No hay una Caja activa configurada.".to_string() } else { "No hay una cuenta de Banco activa configurada.".to_string() })?;
         let account_id: i64 = account.get("id");
+        if input.payment_method == "CASH" {
+            let open_shift = sqlx::query("SELECT id FROM cash_register_sessions WHERE account_id=? AND status='OPEN' LIMIT 1")
+                .bind(account_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
+            if open_shift.is_none() {
+                return Err("La caja no está abierta. El administrador debe abrir un turno antes de registrar ventas en efectivo.".into());
+            }
+        }
         let sold_at: String = sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%f','now','localtime')")
             .fetch_one(&mut *conn).await.map_err(|e| e.to_string())?;
         let sale_number = format!("VTA-LAN-{}", Uuid::new_v4().simple());
