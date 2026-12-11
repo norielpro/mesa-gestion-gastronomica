@@ -153,30 +153,16 @@ const STATUS_PAGE: &str = r##"<!doctype html>
 
 
 const SELLER_PAGE: &str = r##"<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#172b25">
-  <title>Acceso de vendedor · MenuCraft</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f3f6f3;color:#172b25;font:16px system-ui,sans-serif;padding:24px;display:grid;place-items:center}
-    main{width:min(100%,440px);background:#fff;border:1px solid #e4ebe6;border-radius:22px;padding:26px;box-shadow:0 14px 42px #172b2512}
-    .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}.mark{width:40px;height:40px;border-radius:13px;background:#e3eee7;display:grid;place-items:center;color:#23664f;font-size:21px}
-    h1{font-size:25px;line-height:1.15;margin:28px 0 9px;letter-spacing:-.7px}p{color:#65736b;line-height:1.55;font-size:14px;margin:0}
-    .connected{display:flex;align-items:center;gap:9px;margin:22px 0;padding:13px;border-radius:12px;background:#edf6ef;color:#28633d;font-size:13px;font-weight:700}
-    .dot{width:9px;height:9px;border-radius:50%;background:#329b57}.notice{padding:15px;border:1px solid #e8ece9;border-radius:12px;background:#fafcfb;color:#65736b;font-size:13px;line-height:1.55}
-    a{display:block;text-align:center;margin-top:20px;color:#276b53;text-decoration:none;font-size:13px;font-weight:700;padding:13px;border-radius:10px;background:#e9f3ed}
-    small{display:block;text-align:center;color:#96a199;font-size:11px;margin-top:20px}
-  </style>
-</head>
-<body><main>
-  <div class="brand"><span class="mark">M.</span><span>MenuCraft <span style="font-weight:500;color:#8a968f">/ Vendedor</span></span></div>
-  <h1>Tu punto de venta, en el teléfono.</h1>
-  <p>Este teléfono está conectado con la computadora principal del establecimiento mediante la red Wi-Fi local.</p>
-  <div class="connected"><span class="dot"></span> Conexión con la computadora establecida</div>
-  <div class="notice"><b>Acceso preparado.</b><br>La pantalla para registrar ventas y seleccionar productos se habilitará en la siguiente etapa. Por ahora no se registran operaciones desde este teléfono.</div>
-  <a href="/">Volver al estado del servidor</a>
-  <small>Contabilidad MenuCraft · Red local del establecimiento</small>
-</main></body>
-</html>"##;
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172b25"><title>Ventas · MenuCraft</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172b25;background:#f4f7f4}*{box-sizing:border-box}body{margin:0;padding-bottom:28px}header{background:#172b25;color:white;padding:16px 18px}.top{max-width:760px;margin:auto;display:flex;justify-content:space-between;align-items:center}.brand{display:flex;align-items:center;gap:10px;font-weight:800}.mark{width:38px;height:38px;border-radius:12px;background:#dcebe1;color:#24664e;display:grid;place-items:center}.sub{font-size:10px;color:#c0d1c7;letter-spacing:1px}.pill{font-size:11px;border:1px solid #496458;border-radius:99px;padding:7px 10px;color:#d9e8de}main{max-width:760px;margin:auto;padding:22px 16px}h1{font-size:24px;margin:4px 0}.intro{font-size:13px;color:#718078;margin:5px 0 18px}.search{width:100%;border:1px solid #dfe7e1;border-radius:13px;background:white;padding:14px;font-size:15px;outline:none}.filters{display:flex;gap:8px;overflow:auto;padding:13px 0 17px}.filter{white-space:nowrap;border:1px solid #dfe7e1;background:white;border-radius:99px;padding:8px 13px;font-size:12px;color:#59685f}.filter.active{background:#e3eee7;border-color:#c8ddce;color:#24664e;font-weight:700}.layout{display:grid;grid-template-columns:1fr;gap:16px}.panel{background:white;border:1px solid #e3eae5;border-radius:17px;padding:17px}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px}.panel-head strong{font-size:14px}.muted{font-size:11px;color:#89968e}.empty{border:1px dashed #d9e3dc;background:#fafcfb;border-radius:13px;padding:24px 18px;text-align:center}.empty-icon{width:44px;height:44px;border-radius:14px;background:#eaf2ec;color:#397356;display:grid;place-items:center;font-size:22px;margin:0 auto 12px}.empty b{display:block;font-size:14px;margin-bottom:6px}.empty p{font-size:12px;line-height:1.55;color:#7b8981;margin:0}.total{display:flex;justify-content:space-between;align-items:center;padding-top:15px;font-size:13px}.total strong{font-size:21px}.action{width:100%;border:0;border-radius:12px;background:#dfe8e2;color:#819087;font-weight:700;padding:14px;margin-top:14px;font-size:13px}.notice{font-size:11px;color:#839087;line-height:1.5;text-align:center;margin:16px 5px}@media(min-width:640px){.layout{grid-template-columns:1fr 290px;align-items:start}.cart{position:sticky;top:16px}}
+</style></head><body>
+<header><div class="top"><div class="brand"><span class="mark">M.</span><span>MenuCraft<div class="sub">PUNTO DE VENTA</div></span></div><span class="pill">● Red local conectada</span></div></header>
+<main><h1>Nueva venta</h1><p class="intro">Selecciona los productos y prepara el pedido del cliente.</p>
+<input class="search" id="search" type="search" placeholder="Buscar producto..." autocomplete="off" aria-label="Buscar producto">
+<div class="filters"><button class="filter active" type="button">Todos</button><button class="filter" type="button" disabled>Bebidas</button><button class="filter" type="button" disabled>Alimentos</button><button class="filter" type="button" disabled>Otros</button></div>
+<div class="layout"><section class="panel"><div class="panel-head"><strong>Productos</strong><span class="muted">Catálogo pendiente</span></div><div class="empty"><div class="empty-icon">▤</div><b id="emptyTitle">Aún no hay productos disponibles</b><p id="emptyText">La pantalla está preparada. En la siguiente integración se cargarán los productos y precios registrados en la computadora principal.</p></div></section>
+<aside class="panel cart"><div class="panel-head"><strong>Tu pedido</strong><span class="muted">0 artículos</span></div><div class="empty" style="padding:18px 12px"><div class="empty-icon">＋</div><b>Carrito vacío</b><p>Cuando el catálogo esté conectado, podrás añadir productos y ajustar cantidades aquí.</p></div><div class="total"><span>Total estimado</span><strong>0,00 CUP</strong></div><button class="action" type="button" disabled>Confirmar venta · Próxima etapa</button></aside></div>
+<p class="notice">Esta pantalla todavía no registra ni cobra operaciones. Los datos contables permanecen protegidos en la computadora del establecimiento.</p></main>
+<script>const search=document.getElementById('search');search.addEventListener('input',()=>{const q=search.value.trim();document.getElementById('emptyTitle').textContent=q?'No se encontraron productos':'Aún no hay productos disponibles';document.getElementById('emptyText').textContent=q?'El catálogo todavía no está conectado a esta pantalla.':'La pantalla está preparada. En la siguiente integración se cargarán los productos y precios registrados en la computadora principal.';});</script>
+</body></html>"##;
