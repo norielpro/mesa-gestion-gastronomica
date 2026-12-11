@@ -141,11 +141,17 @@ fn schedule_database_backups(app: tauri::AppHandle, pool: sqlx::SqlitePool) {
                     }
                     Ok::<String, String>(format!("Copia automática creada: {} ({} bytes)", target.display(), size))
                 });
-                match result {
-                    Ok(message) => println!("MenuCraft: {message}"),
-                    Err(error) => eprintln!("MenuCraft: respaldo automático: {error}"),
-                }
-                thread::sleep(Duration::from_secs(24 * 60 * 60));
+                let next_run = match result {
+                    Ok(message) => {
+                        println!("MenuCraft: {message}");
+                        Duration::from_secs(24 * 60 * 60)
+                    }
+                    Err(error) => {
+                        eprintln!("MenuCraft: respaldo automático: {error}");
+                        Duration::from_secs(60 * 60)
+                    }
+                };
+                thread::sleep(next_run);
             }
         });
 }
