@@ -1,4 +1,4 @@
-import {initializeDatabase} from './database.js';
+import {initializeDatabase,refreshLanCatalog} from './database.js';
 
 export const money=c=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'CUP',minimumFractionDigits:2}).format((Number(c)||0)/100);
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
@@ -61,6 +61,7 @@ export async function updateInventoryItem({id,sku,name,description,categoryId,un
  if(Math.abs(min*precision-Math.round(min*precision))>1e-7)throw Error('El stock mínimo supera los decimales permitidos.');
  await x.execute(`UPDATE inventory_items SET sku=$1,name=$2,description=$3,category_id=$4,unit_id=$5,item_type=$6,minimum_stock=$7,sale_price_cents=$8,notes=$9,is_active=$10,updated_at=CURRENT_TIMESTAMP WHERE id=$11`,
  [String(sku||'').trim()||null,n,String(description||'').trim()||null,categoryId||null,unitId,itemType,min,price,String(notes||'').trim()||null,isActive?1:0,id]);
+ await refreshLanCatalog(x).catch(()=>{});
 }
 export async function addInventoryMovement({itemId,direction,movementType,quantity,unitCost=0,date,notes=''}){
  const x=await db(),q=num(quantity),cost=Math.round(num(unitCost)*100);
