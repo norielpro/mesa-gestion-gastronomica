@@ -21,3 +21,4 @@ serde_json = "1"
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio"] }
 argon2 = "0.5"
 uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
