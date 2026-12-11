@@ -88,10 +88,10 @@ def main():
                       WHERE origin_table='sale_items' AND origin_id=(SELECT id FROM sale_items WHERE sale_id=?)""",
                       (sale_id,)).fetchone()[0]
         assert movement_seller == seller_id, "El Kardex no conserva el vendedor que registró la venta"
-        shift_expected = db.execute("""SELECT opening_cash_cents+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN amount_cents ELSE -amount_cents END)
-                      FROM financial_movements WHERE account_id=? AND status='POSTED'
-                      AND julianday(created_at)>=julianday((SELECT opened_at FROM cash_register_sessions WHERE id=?)),0)
-                      FROM cash_register_sessions WHERE id=?""", (cash_id, shift_id, shift_id)).fetchone()[0]
+        shift_expected = db.execute("""SELECT s.opening_cash_cents+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN amount_cents ELSE -amount_cents END)
+                      FROM financial_movements WHERE account_id=s.account_id AND status='POSTED'
+                      AND julianday(created_at)>=julianday(s.opened_at)),0)
+                      FROM cash_register_sessions s WHERE s.id=?""", (shift_id,)).fetchone()[0]
         assert shift_expected == 50200, f"El turno no calculó el efectivo esperado: {shift_expected}"
         db.execute("""UPDATE cash_register_sessions SET closing_cash_cents=50200,expected_cash_cents=50200,difference_cents=0,
                       closed_at=strftime('%Y-%m-%dT%H:%M:%f','now'),status='CLOSED' WHERE id=?""", (shift_id,))
