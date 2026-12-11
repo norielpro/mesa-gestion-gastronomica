@@ -659,9 +659,8 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
 
         let inserted = sqlx::query(
             "INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,notes,created_by) \
-             VALUES(?,?,?,0,0,?,'DRAFT',?,?)"
+             VALUES(?,?,?,0,0,?,'DRAFT',NULL,?)"
         ).bind(sale_number.as_str()).bind(sold_at.as_str()).bind(subtotal).bind(total)
-         .bind(input.reference.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()))
          .bind(session.user_id).execute(&mut *conn).await.map_err(|e| e.to_string())?;
         let sale_id = inserted.last_insert_rowid();
 
