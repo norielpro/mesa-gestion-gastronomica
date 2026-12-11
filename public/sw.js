@@ -21,7 +21,7 @@ self.addEventListener('fetch', event => {
   // API data must always reach the PC: never serve stale catalogues or sessions.
   if (url.pathname.startsWith('/api/') || url.pathname === '/vendedor') return;
 
-  const isImage = request.destination === 'image' || /\\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname);
+  const isImage = request.destination === 'image' || /\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname);
   if (isImage) {
     event.respondWith(caches.open(IMAGE_CACHE).then(async cache => {
       const cached = await cache.match(request);
@@ -38,7 +38,7 @@ self.addEventListener('fetch', event => {
   }
 
   event.respondWith(fetch(request).then(response => {
-    if (response.ok && (request.mode === 'navigate' || /\\.(?:css|js|woff2?)$/i.test(url.pathname))) {
+    if (response.ok && (request.mode === 'navigate' || /\.(?:css|js|woff2?)$/i.test(url.pathname))) {
       const copy = response.clone();
       caches.open(SHELL_CACHE).then(cache => cache.put(request, copy));
     }
