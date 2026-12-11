@@ -347,6 +347,20 @@ impl HttpResponse {
             body: body.as_bytes().to_vec(),
         }
     }
+    fn asset(body: &'static str, content_type: &'static str) -> Self {
+        Self {
+            status: "200 OK",
+            content_type,
+            body: body.as_bytes().to_vec(),
+        }
+    }
+    fn image(body: Vec<u8>) -> Self {
+        Self {
+            status: "200 OK",
+            content_type: "image/webp",
+            body,
+        }
+    }
 }
 
 fn write_response(stream: &mut TcpStream, response: HttpResponse) {
@@ -361,9 +375,15 @@ fn write_response(stream: &mut TcpStream, response: HttpResponse) {
 }
 
 async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse {
+    if request.method == "GET" {
+        if let Some(id) = request.path.strip_prefix("/images/").and_then(|value| value.parse::<i64>().ok()) {
+            return api_product_image(id, &state).await;
+        }
+    }
     match (request.method.as_str(), request.path.as_str()) {
         ("GET", "/") => HttpResponse::html(STATUS_PAGE),
         ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),
+        ("GET", "/sw.js") => HttpResponse::asset(include_str!("../../public/sw.js"), "application/javascript; charset=utf-8"),
         ("GET", "/api/health") => HttpResponse::json("200 OK", json!({
             "ok":true,"service":"Contabilidad MenuCraft LAN","message":"Servidor local activo"
         })),
@@ -390,6 +410,12 @@ async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse
             }
             api_catalog(&state).await
         }
+        ("GET", "/api/seller/summary") => {
+            let Some(session) = authenticated_session(&request.headers, &state) else {
+                return unauthorized();
+            };
+            api_seller_summary(&state, session).await
+        },
         ("POST", "/api/sales") => {
             let Some(session) = authenticated_session(&request.headers, &state) else {
                 return unauthorized();
@@ -511,9 +537,77 @@ fn record_failed_login(state: &LanAppState, remote_addr: &str) {
     }
 }
 
+async fn api_seller_summary(state: &LanAppState, session: SellerSession) -> HttpResponse {
+    let summary = sqlx::query(
+        "SELECT COUNT(*) AS sales_count,COALESCE(SUM(s.total_cents),0) AS total_cents, \
+         COALESCE(SUM((SELECT COALESCE(SUM(p.amount_cents),0) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED')),0) AS collected_cents \
+         FROM sales s WHERE s.created_by=? AND s.status='COMPLETED' AND date(s.sold_at)=date('now','localtime')"
+    ).bind(session.user_id).fetch_one(&state.pool).await;
+    let summary = match summary {
+        Ok(row) => json!({
+            "sales_count":row.get::<i64,_>("sales_count"),
+            "total_cents":row.get::<i64,_>("total_cents"),
+            "collected_cents":row.get::<i64,_>("collected_cents"),
+            "pending_cents":row.get::<i64,_>("total_cents")-row.get::<i64,_>("collected_cents")
+        }),
+        Err(_) => return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo consultar el resumen del vendedor."})),
+    };
+    let top = sqlx::query(
+        "SELECT i.item_name_snapshot AS name,SUM(i.quantity) AS quantity,SUM(i.line_total_cents) AS total_cents \
+         FROM sale_items i JOIN sales s ON s.id=i.sale_id \
+         WHERE s.created_by=? AND s.status='COMPLETED' AND date(s.sold_at)=date('now','localtime') \
+         GROUP BY i.item_name_snapshot ORDER BY total_cents DESC LIMIT 5"
+    ).bind(session.user_id).fetch_all(&state.pool).await;
+    let top_products: Vec<Value> = match top {
+        Ok(rows) => rows.into_iter().map(|row| json!({
+            "name":row.get::<String,_>("name"),
+            "quantity":row.get::<f64,_>("quantity"),
+            "total_cents":row.get::<i64,_>("total_cents")
+        })).collect(),
+        Err(_) => Vec::new(),
+    };
+    let recent = sqlx::query(
+        "SELECT s.sale_number,s.sold_at,s.total_cents, \
+         COALESCE((SELECT SUM(p.amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) AS paid_cents \
+         FROM sales s WHERE s.created_by=? AND s.status='COMPLETED' AND date(s.sold_at)=date('now','localtime') ORDER BY s.id DESC LIMIT 5"
+    ).bind(session.user_id).fetch_all(&state.pool).await;
+    let recent_sales: Vec<Value> = match recent {
+        Ok(rows) => rows.into_iter().map(|row| json!({
+            "sale_number":row.get::<String,_>("sale_number"),
+            "sold_at":row.get::<String,_>("sold_at"),
+            "total_cents":row.get::<i64,_>("total_cents"),
+            "paid_cents":row.get::<i64,_>("paid_cents")
+        })).collect(),
+        Err(_) => Vec::new(),
+    };
+    HttpResponse::json("200 OK", json!({
+        "ok":true,
+        "seller":{"id":session.user_id,"username":session.username,"full_name":session.full_name},
+        "summary":summary,"top_products":top_products,"recent_sales":recent_sales
+    }))
+}
+
+async fn api_product_image(id: i64, state: &LanAppState) -> HttpResponse {
+    if id <= 0 {
+        return HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Imagen no encontrada."}));
+    }
+    match sqlx::query("SELECT image_data,image_mime FROM inventory_items WHERE id=? AND image_data IS NOT NULL")
+        .bind(id).fetch_optional(&state.pool).await {
+        Ok(Some(row)) => {
+            let mime: Option<String> = row.get("image_mime");
+            let data: Option<Vec<u8>> = row.get("image_data");
+            if mime.as_deref() == Some("image/webp") {
+                if let Some(bytes) = data { return HttpResponse::image(bytes); }
+            }
+            HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Imagen no disponible."}))
+        }
+        _ => HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Imagen no encontrada."})),
+    }
+}
+
 async fn api_catalog(state: &LanAppState) -> HttpResponse {
     let rows = sqlx::query(
-        "SELECT i.id,i.name,COALESCE(c.name,'Otros') AS category,u.abbreviation AS unit,u.decimal_places,i.sale_price_cents, \
+        "SELECT i.id,i.name,COALESCE(c.name,'Otros') AS category,u.abbreviation AS unit,u.decimal_places,i.sale_price_cents,i.image_updated_at, \
          (i.opening_quantity + COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.quantity ELSE -m.quantity END) FROM inventory_movements m WHERE m.inventory_item_id=i.id),0)) AS stock \
          FROM inventory_items i \
          JOIN units_of_measure u ON u.id=i.unit_id \
@@ -532,7 +626,8 @@ async fn api_catalog(state: &LanAppState) -> HttpResponse {
                 "unit":row.get::<String,_>("unit"),
                 "stock":row.get::<f64,_>("stock"),
                 "decimal_places":row.get::<i64,_>("decimal_places"),
-                "sale_price_cents":row.get::<i64,_>("sale_price_cents")
+                "sale_price_cents":row.get::<i64,_>("sale_price_cents"),
+                "image_url":row.get::<Option<String>,_>("image_updated_at").map(|stamp| format!("/images/{}?v={}", row.get::<i64,_>("id"), stamp))
             })).collect();
             HttpResponse::json("200 OK", json!({"ok":true,"items":items}))
         }
@@ -650,9 +745,15 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         }
 
         let account_type = if input.payment_method == "CASH" { "CASH" } else { "BANK" };
-        let account = sqlx::query("SELECT id FROM financial_accounts WHERE account_type=? AND is_active=1 ORDER BY id LIMIT 1")
-            .bind(account_type).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
-            .ok_or_else(|| if account_type == "CASH" { "No hay una Caja activa configurada.".to_string() } else { "No hay una cuenta de Banco activa configurada.".to_string() })?;
+        let account = if account_type == "CASH" {
+            sqlx::query("SELECT a.id FROM financial_accounts a JOIN cash_register_sessions s ON s.account_id=a.id AND s.status='OPEN' WHERE a.account_type='CASH' AND a.is_active=1 ORDER BY a.id LIMIT 1")
+                .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+                .ok_or_else(|| "La caja no está abierta. El administrador debe abrir un turno antes de registrar ventas en efectivo.".to_string())?
+        } else {
+            sqlx::query("SELECT id FROM financial_accounts WHERE account_type='BANK' AND is_active=1 ORDER BY id LIMIT 1")
+                .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+                .ok_or_else(|| "No hay una cuenta de Banco activa configurada.".to_string())?
+        };
         let account_id: i64 = account.get("id");
         let sold_at: String = sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%f','now','localtime')")
             .fetch_one(&mut *conn).await.map_err(|e| e.to_string())?;
@@ -734,12 +835,13 @@ const SELLER_PAGE: &str = r##"<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#172b25"><title>Punto de venta · MenuCraft</title>
 <style>
 [hidden]{display:none!important}
-:root{font-family:system-ui,-apple-system,sans-serif;color:#172b25;background:#f4f7f4}*{box-sizing:border-box}body{margin:0;padding-bottom:32px}button,input,select{font:inherit}button{cursor:pointer}header{background:#172b25;color:white;padding:13px 16px;position:sticky;top:0;z-index:4}.top{max-width:960px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:800}.mark{width:38px;height:38px;border-radius:12px;background:#dcebe1;color:#24664e;display:grid;place-items:center}.sub{font-size:10px;color:#c0d1c7;letter-spacing:1px}.pill{font-size:11px;border:1px solid #496458;border-radius:99px;padding:7px 10px;color:#d9e8de}main{max-width:960px;margin:auto;padding:20px 15px}h1{font-size:25px;margin:4px 0}.intro{font-size:13px;color:#718078;margin:5px 0 17px}.panel{background:white;border:1px solid #e3eae5;border-radius:17px;padding:16px}.login-wrap{max-width:420px;margin:8vh auto}.login-wrap h1{font-size:23px}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:12px;font-weight:700;color:#526259}.field input,.field select,.search{width:100%;border:1px solid #dfe7e1;border-radius:12px;background:white;padding:13px;font-size:15px;outline:none;min-height:46px}.primary{width:100%;border:0;border-radius:12px;background:#24664e;color:white;font-weight:750;padding:14px;margin-top:10px;min-height:48px}.primary:disabled{opacity:.55;cursor:wait}.error{font-size:12px;color:#a43b36;line-height:1.45;min-height:18px}.muted{font-size:11px;color:#89968e}.search{margin:4px 0 0}.filters{display:flex;gap:8px;overflow:auto;padding:13px 0 17px}.filter{white-space:nowrap;border:1px solid #dfe7e1;background:white;border-radius:99px;padding:9px 13px;font-size:12px;color:#59685f;min-height:38px}.filter.active{background:#e3eee7;border-color:#c8ddce;color:#24664e;font-weight:700}.layout{display:grid;grid-template-columns:1fr;gap:15px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}.panel-head strong{font-size:14px}.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product{border:1px solid #e7ede8;border-radius:13px;padding:12px;min-width:0}.product-name{font-size:13px;font-weight:700;line-height:1.3;min-height:34px;overflow-wrap:anywhere}.product-meta{font-size:10px;color:#89968e;margin:5px 0 10px}.product-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px}.price{font-size:13px;font-weight:800;color:#24664e}.add{border:0;border-radius:9px;background:#e5f0e8;color:#24664e;font-weight:800;font-size:19px;width:42px;height:42px}.empty{border:1px dashed #d9e3dc;background:#fafcfb;border-radius:13px;padding:22px 15px;text-align:center;grid-column:1/-1}.empty b{display:block;font-size:14px;margin-bottom:6px}.empty p{font-size:12px;line-height:1.55;color:#7b8981;margin:0}.cart-line{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-bottom:1px solid #edf1ee}.cart-name{font-size:12px;font-weight:700}.cart-price{font-size:11px;color:#7a887f;margin-top:3px}.qty{display:flex;align-items:center;gap:8px}.qty button{width:38px;height:38px;border:1px solid #e0e8e2;background:white;border-radius:9px;color:#28664f;font-weight:800}.qty span{font-size:12px;font-weight:700;min-width:16px;text-align:center}.total{display:flex;justify-content:space-between;align-items:center;padding-top:15px;font-size:13px}.total strong{font-size:22px}.checkout{margin-top:15px;border-top:1px solid #edf1ee;padding-top:12px}.checkout .field{margin:9px 0}.checkout .field input,.checkout .field select{font-size:14px;padding:11px}.notice{font-size:11px;color:#839087;line-height:1.5;text-align:center;margin:16px 5px}.state{font-size:11px;color:#829087;margin:10px 0 0;min-height:16px}.success{background:#e8f5ec;color:#24633b;border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.logout{background:transparent;border:1px solid #496458;color:#e5eee8;border-radius:10px;padding:8px 11px;font-size:11px}.seller-name{font-size:11px;color:#dce9e1;text-align:right}.seller-name b{display:block;color:white;font-size:12px}.seller-header{display:flex;align-items:center;gap:12px;min-width:0}.logout{min-height:40px;font-weight:700}.logout:disabled{opacity:.55;cursor:wait}@media(max-width:420px){.top{gap:7px}.brand{font-size:14px}.seller-header{gap:7px}.seller-name{font-size:9px}.seller-name b{font-size:11px}.logout{padding:8px 9px}}
+:root{font-family:system-ui,-apple-system,sans-serif;color:#172b25;background:#f4f7f4}*{box-sizing:border-box}body{margin:0;padding-bottom:32px}button,input,select{font:inherit}button{cursor:pointer}header{background:#172b25;color:white;padding:13px 16px;position:sticky;top:0;z-index:4}.top{max-width:960px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:800}.mark{width:38px;height:38px;border-radius:12px;background:#dcebe1;color:#24664e;display:grid;place-items:center}.sub{font-size:10px;color:#c0d1c7;letter-spacing:1px}.pill{font-size:11px;border:1px solid #496458;border-radius:99px;padding:7px 10px;color:#d9e8de}main{max-width:960px;margin:auto;padding:20px 15px}h1{font-size:25px;margin:4px 0}.intro{font-size:13px;color:#718078;margin:5px 0 17px}.panel{background:white;border:1px solid #e3eae5;border-radius:17px;padding:16px}.login-wrap{max-width:420px;margin:8vh auto}.login-wrap h1{font-size:23px}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:12px;font-weight:700;color:#526259}.field input,.field select,.search{width:100%;border:1px solid #dfe7e1;border-radius:12px;background:white;padding:13px;font-size:15px;outline:none;min-height:46px}.primary{width:100%;border:0;border-radius:12px;background:#24664e;color:white;font-weight:750;padding:14px;margin-top:10px;min-height:48px}.primary:disabled{opacity:.55;cursor:wait}.error{font-size:12px;color:#a43b36;line-height:1.45;min-height:18px}.muted{font-size:11px;color:#89968e}.search{margin:4px 0 0}.filters{display:flex;gap:8px;overflow:auto;padding:13px 0 17px}.filter{white-space:nowrap;border:1px solid #dfe7e1;background:white;border-radius:99px;padding:9px 13px;font-size:12px;color:#59685f;min-height:38px}.filter.active{background:#e3eee7;border-color:#c8ddce;color:#24664e;font-weight:700}.layout{display:grid;grid-template-columns:1fr;gap:15px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}.panel-head strong{font-size:14px}.products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product{border:1px solid #e7ede8;border-radius:13px;padding:12px;min-width:0}.product-photo{height:112px;margin:-2px -2px 9px;border-radius:9px;overflow:hidden;background:#f2f6f2;display:grid;place-items:center}.product-photo img{width:100%;height:100%;object-fit:cover;display:block}.product-photo-empty{font-size:30px;color:#9baa9f}.product-name{font-size:13px;font-weight:700;line-height:1.3;min-height:34px;overflow-wrap:anywhere}.product-meta{font-size:10px;color:#89968e;margin:5px 0 10px}.product-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px}.price{font-size:13px;font-weight:800;color:#24664e}.add{border:0;border-radius:9px;background:#e5f0e8;color:#24664e;font-weight:800;font-size:19px;width:42px;height:42px}.empty{border:1px dashed #d9e3dc;background:#fafcfb;border-radius:13px;padding:22px 15px;text-align:center;grid-column:1/-1}.empty b{display:block;font-size:14px;margin-bottom:6px}.empty p{font-size:12px;line-height:1.55;color:#7b8981;margin:0}.cart-line{display:grid;grid-template-columns:1fr auto;gap:6px;padding:12px 0;border-bottom:1px solid #edf1ee}.cart-name{font-size:12px;font-weight:700}.cart-price{font-size:11px;color:#7a887f;margin-top:3px}.qty{display:flex;align-items:center;gap:8px}.qty button{width:38px;height:38px;border:1px solid #e0e8e2;background:white;border-radius:9px;color:#28664f;font-weight:800}.qty span{font-size:12px;font-weight:700;min-width:16px;text-align:center}.total{display:flex;justify-content:space-between;align-items:center;padding-top:15px;font-size:13px}.total strong{font-size:22px}.checkout{margin-top:15px;border-top:1px solid #edf1ee;padding-top:12px}.checkout .field{margin:9px 0}.checkout .field input,.checkout .field select{font-size:14px;padding:11px}.notice{font-size:11px;color:#839087;line-height:1.5;text-align:center;margin:16px 5px}.state{font-size:11px;color:#829087;margin:10px 0 0;min-height:16px}.success{background:#e8f5ec;color:#24633b;border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.logout{background:transparent;border:1px solid #496458;color:#e5eee8;border-radius:10px;padding:8px 11px;font-size:11px}.seller-summary{background:#fff;border:1px solid #e3eae5;border-radius:15px;padding:13px;margin:12px 0 15px}.seller-summary-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:10px}.seller-summary-head span{font-size:10px;color:#89968e}.seller-summary-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.seller-summary-metrics div{background:#f6f9f6;border-radius:10px;padding:9px}.seller-summary-metrics small{display:block;font-size:9px;color:#7a887f}.seller-summary-metrics b{display:block;font-size:13px;margin-top:4px}.seller-summary-detail{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.seller-summary-detail h3{font-size:10px;margin:0 0 6px}.seller-summary-detail p{font-size:10px;color:#6d7b72;margin:5px 0}.seller-summary-detail strong{color:#24664e}@media(max-width:560px){.seller-summary-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.seller-summary-detail{grid-template-columns:1fr}}.seller-name{font-size:11px;color:#dce9e1;text-align:right}.seller-name b{display:block;color:white;font-size:12px}.seller-header{display:flex;align-items:center;gap:12px;min-width:0}.logout{min-height:40px;font-weight:700}.logout:disabled{opacity:.55;cursor:wait}@media(max-width:420px){.top{gap:7px}.brand{font-size:14px}.seller-header{gap:7px}.seller-name{font-size:9px}.seller-name b{font-size:11px}.logout{padding:8px 9px}}
 @media(min-width:680px){main{padding:25px 20px}.layout{grid-template-columns:minmax(0,1fr) 320px;align-items:start}.cart{position:sticky;top:88px}.products{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head><body>
 <header><div class="top"><div class="brand"><span class="mark">M.</span><span>MenuCraft<div class="sub">PUNTO DE VENTA</div></span></div><div id="sellerHeader" hidden class="seller-header"><div class="seller-name"><b id="sellerName"></b>Vendedor conectado</div><button class="logout" id="logout" type="button">Salir</button></div><span class="pill" id="networkPill">● Red local</span></div></header>
 <main id="loginView"><section class="panel login-wrap"><h1>Acceso de vendedor</h1><p class="intro">Inicia sesión con el usuario y la contraseña asignados por el administrador.</p><form id="loginForm"><div class="field"><label for="username">Usuario</label><input id="username" name="username" required autocomplete="username" maxlength="32" autocapitalize="none"></div><div class="field"><label for="password">Contraseña</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="72"></div><button class="primary" id="loginButton" type="submit">Entrar al punto de venta</button><div class="error" id="loginError" role="alert"></div></form><p class="muted">El acceso funciona dentro de la red Wi-Fi del establecimiento.</p></section></main>
 <main id="posView" hidden><h1>Nueva venta</h1><p class="intro">Selecciona productos. El precio y las existencias se validan nuevamente al guardar.</p>
+ <section class="seller-summary" id="sellerSummary" aria-live="polite"><div class="seller-summary-head"><b>Mi jornada</b><span>Actualizando…</span></div></section>
 <input class="search" id="search" type="search" placeholder="Buscar producto..." autocomplete="off" aria-label="Buscar producto">
 <div class="filters" id="filters"></div>
 <div class="layout"><section class="panel"><div class="panel-head"><strong>Productos disponibles</strong><span class="muted" id="productCount">Cargando…</span></div><div class="products" id="products"><div class="empty"><b>Conectando…</b><p>Consultando el catálogo de la computadora principal.</p></div></div><div class="state" id="catalogState" aria-live="polite"></div></section>
@@ -757,21 +859,30 @@ async function api(path,options={}){const headers={'Content-Type':'application/j
 function showPos(){ $('loginView').hidden=true;$('posView').hidden=false;$('sellerHeader').hidden=false;$('networkPill').hidden=true;$('sellerName').textContent=seller?.full_name||'Vendedor';$('loginError').textContent='';$('password').value='';}
 function showLogin(){ $('loginView').hidden=false;$('posView').hidden=true;$('sellerHeader').hidden=true;$('networkPill').hidden=false;$('sellerName').textContent='';$('search').value='';$('products').innerHTML='';$('filters').innerHTML='';$('cartLines').innerHTML='<div class="empty"><b>Carrito vacío</b><p>Añade productos para preparar la venta.</p></div>';$('cartTotal').textContent=money(0);$('itemCount').textContent='0 artículos';}
 async function restorePending(){let saved=null;try{saved=JSON.parse(localStorage.getItem('mc_pending_sale')||'null');}catch{localStorage.removeItem('mc_pending_sale');}pendingSale=null;pendingBlocked=false;cart.clear();if(saved&&Array.isArray(saved.items)){if(Number(saved.seller_id)===Number(seller?.id)){pendingSale=saved;cart=new Map(saved.items.map(i=>[Number(i.product_id),Number(i.quantity)]));}else{pendingBlocked=true;}}}
-async function login(username,password){const result=await api('/api/login',{method:'POST',body:JSON.stringify({username,password})});token=result.token;seller=result.seller;sessionStorage.setItem('mc_lan_token',token);await restorePending();showPos();await loadCatalog();if(pendingSale)$('confirmSale').textContent='Reintentar registro';if(pendingBlocked)showSaleMessage('Hay una venta pendiente de otro usuario en este teléfono. Cierra sesión e inicia con el vendedor que la comenzó.',false);else if(pendingSale)showSaleMessage('Hay una venta pendiente. Pulsa Reintentar registro para consultar el resultado sin duplicarla.',false);}
+async function login(username,password){const result=await api('/api/login',{method:'POST',body:JSON.stringify({username,password})});token=result.token;seller=result.seller;sessionStorage.setItem('mc_lan_token',token);await restorePending();showPos();await loadCatalog();await loadSellerSummary();if(pendingSale)$('confirmSale').textContent='Reintentar registro';if(pendingBlocked)showSaleMessage('Hay una venta pendiente de otro usuario en este teléfono. Cierra sesión e inicia con el vendedor que la comenzó.',false);else if(pendingSale)showSaleMessage('Hay una venta pendiente. Pulsa Reintentar registro para consultar el resultado sin duplicarla.',false);}
 async function logout(callServer=true){const button=$('logout');if(button){button.disabled=true;button.textContent='Saliendo…';}const old=token;try{if(callServer&&old){await fetch('/api/logout',{method:'POST',headers:{Authorization:'Bearer '+old},cache:'no-store'});}}catch{}finally{token='';seller=null;sessionStorage.removeItem('mc_lan_token');cart.clear();products=[];category='Todos';pendingSale=null;pendingBlocked=false;submitting=false;$('password').value='';$('loginError').textContent='';$('loginButton').disabled=false;showLogin();if(button){button.disabled=false;button.textContent='Salir';}}}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('loginButton');b.disabled=true;b.textContent='Verificando…';$('loginError').textContent='';try{await login($('username').value.trim(),$('password').value);}catch(err){$('loginError').textContent=err.message;}finally{b.disabled=false;b.textContent='Entrar al punto de venta';$('password').value='';}});
 $('logout').addEventListener('click',()=>logout());
 function renderFilters(){const cats=['Todos',...new Set(products.map(p=>p.category||'Otros'))];$('filters').innerHTML=cats.map(c=>'<button class="filter '+(category===c?'active':'')+'" data-category="'+esc(c)+'" type="button">'+esc(c)+'</button>').join('');}
-function renderProducts(){const q=$('search').value.trim().toLocaleLowerCase();const rows=products.filter(p=>(category==='Todos'||p.category===category)&&(!q||(p.name+' '+p.category).toLocaleLowerCase().includes(q)));$('productCount').textContent=rows.length+' de '+products.length+' producto(s)';$('products').innerHTML=rows.length?rows.map(p=>{const qty=cart.get(p.id)||0,stock=Number(p.stock)||0,noPrice=Number(p.sale_price_cents)<=0,unavailable=stock<=0,disabled=unavailable||noPrice||qty>=stock;return '<article class="product"><div class="product-name">'+esc(p.name)+'</div><div class="product-meta">'+esc(p.category)+' · '+esc(p.unit)+'</div><div class="product-meta">'+(noPrice?'<b>Sin precio</b>':unavailable?'<b>Agotado</b>':'Disponible: <b>'+Number(stock.toFixed(Number(p.decimal_places)||0)).toLocaleString('es-CU')+' '+esc(p.unit)+'</b>')+'</div><div class="product-bottom"><span class="price">'+(noPrice?'Sin precio':money(p.sale_price_cents))+'</span><button class="add" type="button" data-add="'+p.id+'" '+(disabled?'disabled':'')+' aria-label="Añadir '+esc(p.name)+'">'+(disabled?'—':'+')+'</button></div></article>';}).join(''):'<div class="empty"><b>'+(products.length?'No hay coincidencias':'No hay productos disponibles')+'</b><p>'+(products.length?'Prueba otra búsqueda o categoría.':'No existen productos activos con precio de venta y existencia disponible. El administrador debe revisar el inventario.')+'</p></div>'; }
+function renderProducts(){const q=$('search').value.trim().toLocaleLowerCase();const rows=products.filter(p=>(category==='Todos'||p.category===category)&&(!q||(p.name+' '+p.category).toLocaleLowerCase().includes(q)));$('productCount').textContent=rows.length+' de '+products.length+' producto(s)';$('products').innerHTML=rows.length?rows.map(p=>{const qty=cart.get(p.id)||0,stock=Number(p.stock)||0,noPrice=Number(p.sale_price_cents)<=0,unavailable=stock<=0,disabled=unavailable||noPrice||qty>=stock;return '<article class="product">'+(p.image_url?'<div class="product-photo"><img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async"></div>':'<div class="product-photo product-photo-empty">🍽️</div>')+'<div class="product-name">'+esc(p.name)+'</div><div class="product-meta">'+esc(p.category)+' · '+esc(p.unit)+'</div><div class="product-meta">'+(noPrice?'<b>Sin precio</b>':unavailable?'<b>Agotado</b>':'Disponible: <b>'+Number(stock.toFixed(Number(p.decimal_places)||0)).toLocaleString('es-CU')+' '+esc(p.unit)+'</b>')+'</div><div class="product-bottom"><span class="price">'+(noPrice?'Sin precio':money(p.sale_price_cents))+'</span><button class="add" type="button" data-add="'+p.id+'" '+(disabled?'disabled':'')+' aria-label="Añadir '+esc(p.name)+'">'+(disabled?'—':'+')+'</button></div></article>';}).join(''):'<div class="empty"><b>'+(products.length?'No hay coincidencias':'No hay productos disponibles')+'</b><p>'+(products.length?'Prueba otra búsqueda o categoría.':'No existen productos activos con precio de venta y existencia disponible. El administrador debe revisar el inventario.')+'</p></div>'; }
 function renderCart(){let count=0,total=0;for(const [id,q] of cart){const p=products.find(x=>x.id===id);if(!p)continue;count+=q;total+=Math.round(p.sale_price_cents*q);}$('itemCount').textContent=count+' artículo(s)';$('cartTotal').textContent=money(total);if(!$('paidAmount').dataset.edited)$('paidAmount').value=(total/100).toFixed(2);$('confirmSale').disabled=count===0||submitting||pendingBlocked;$('cartLines').innerHTML=count?[...cart].map(([id,q])=>{const p=products.find(x=>x.id===id);return p?'<div class="cart-line"><div><div class="cart-name">'+esc(p.name)+'</div><div class="cart-price">'+money(p.sale_price_cents)+' c/u</div></div><div class="qty"><button data-dec="'+id+'" type="button" aria-label="Reducir">−</button><span>'+q+'</span><button data-inc="'+id+'" type="button" aria-label="Aumentar">+</button></div></div>':''}).join(''):'<div class="empty"><b>Carrito vacío</b><p>Añade productos para preparar la venta.</p></div>'; }
 $('products').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b||b.disabled)return;const id=Number(b.dataset.add),p=products.find(x=>x.id===id),next=(cart.get(id)||0)+1;if(!p||next>Number(p.stock)){showSaleMessage('No hay existencia suficiente de ese producto.',false);return;}cart.set(id,next);renderCart();renderProducts();});
 $('cartLines').addEventListener('click',e=>{const inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]');if(!inc&&!dec)return;const id=Number((inc||dec).dataset[inc?'inc':'dec']),p=products.find(x=>x.id===id),n=(cart.get(id)||0)+(inc?1:-1);if(n<=0)cart.delete(id);else if(p&&n<=Number(p.stock))cart.set(id,n);else{showSaleMessage('La cantidad supera la existencia disponible.',false);return;}renderCart();renderProducts();});
 $('filters').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(!b)return;category=b.dataset.category;renderFilters();renderProducts();});
 $('search').addEventListener('input',renderProducts);
+function renderSellerSummary(data){
+ const box=$('sellerSummary');if(!box)return;
+ const s=data.summary||{},moneyValue=n=>money(Number(n)||0);
+ const top=(data.top_products||[]).map(p=>'<p>'+esc(p.name)+' · '+Number(p.quantity).toLocaleString('es-CU')+' <strong>'+moneyValue(p.total_cents)+'</strong></p>').join('')||'<p>Aún no hay productos vendidos hoy.</p>';
+ const recent=(data.recent_sales||[]).map(v=>'<p>'+esc(v.sale_number)+' · '+moneyValue(v.total_cents)+'</p>').join('')||'<p>Sin ventas registradas.</p>';
+ box.innerHTML='<div class="seller-summary-head"><b>Mi jornada · '+esc(data.seller?.full_name||'')+'</b><span>Solo tus operaciones de hoy</span></div><div class="seller-summary-metrics"><div><small>Ventas</small><b>'+Number(s.sales_count||0)+'</b></div><div><small>Importe vendido</small><b>'+moneyValue(s.total_cents)+'</b></div><div><small>Cobrado</small><b>'+moneyValue(s.collected_cents)+'</b></div><div><small>Pendiente</small><b>'+moneyValue(s.pending_cents)+'</b></div></div><div class="seller-summary-detail"><div><h3>Más vendidos hoy</h3>'+top+'</div><div><h3>Últimas operaciones</h3>'+recent+'</div></div>';
+}
+async function loadSellerSummary(){try{const data=await api('/api/seller/summary');renderSellerSummary(data);}catch(error){const box=$('sellerSummary');if(box)box.innerHTML='<div class="seller-summary-head"><b>Mi jornada</b><span>'+esc(error.message)+'</span></div>';}}
 async function loadCatalog(){try{const data=await api('/api/catalog');products=data.items||[];for(const [id,qty] of [...cart]){const p=products.find(x=>x.id===id);if(!p||Number(p.stock)<=0)cart.delete(id);else if(qty>Number(p.stock))cart.set(id,Number(p.stock));}renderFilters();renderProducts();renderCart();$('catalogState').textContent='Catálogo sincronizado con la computadora. Las ventas se registran directamente en su base de datos.';}catch(error){$('catalogState').textContent='No se pudo actualizar el catálogo: '+error.message;}}
 $('paidAmount').addEventListener('input',()=>{$('paidAmount').dataset.edited='1';});
 function showSaleMessage(message,ok){$('saleMessage').innerHTML='<div class="'+(ok?'success':'error')+'">'+esc(message)+'</div>';}
-$('confirmSale').addEventListener('click',async()=>{if(submitting||!cart.size||pendingBlocked)return;if(!pendingSale){const total=[...cart].reduce((sum,[id,q])=>{const p=products.find(x=>x.id===id);return sum+(p?Math.round(p.sale_price_cents*q):0);},0);const paid=Math.round(Number($('paidAmount').value)*100);if(!Number.isSafeInteger(paid)||paid<=0||paid>total){showSaleMessage('El importe recibido debe ser mayor que cero y no superar el total.',false);return;}pendingSale={request_id:newRequestId(),seller_id:seller.id,items:[...cart].map(([product_id,quantity])=>({product_id,quantity})),payment_method:$('paymentMethod').value,paid_amount_cents:paid,reference:$('reference').value.trim()||null};localStorage.setItem('mc_pending_sale',JSON.stringify(pendingSale));}submitting=true;$('confirmSale').disabled=true;$('confirmSale').textContent='Guardando venta…';try{const result=await api('/api/sales',{method:'POST',body:JSON.stringify(buildSaleRequest(pendingSale))});const balance=Number(result.balance_cents??(result.total_cents-result.paid_cents));showSaleMessage('Venta '+result.sale_number+' registrada. Total '+money(result.total_cents)+'. Cobrado '+money(result.paid_cents)+'.'+(balance?' Pendiente '+money(balance)+'.':''),true);cart.clear();pendingSale=null;localStorage.removeItem('mc_pending_sale');$('reference').value='';$('paidAmount').dataset.edited='';await loadCatalog();renderCart();}catch(error){if(error.status===400||error.status===422){pendingSale=null;localStorage.removeItem('mc_pending_sale');}showSaleMessage(error.message+(pendingSale?' Puedes volver a intentar sin duplicar la venta.':' Revisa el pedido y vuelve a confirmarlo.'),false);}finally{submitting=false;$('confirmSale').textContent=pendingSale?'Reintentar registro':'Confirmar venta';$('confirmSale').disabled=cart.size===0; }});
-async function boot(){if(!token){showLogin();return;}try{const data=await api('/api/me');seller=data.seller;await restorePending();showPos();await loadCatalog();if(pendingSale)$('confirmSale').textContent='Reintentar registro';if(pendingBlocked)showSaleMessage('Hay una venta pendiente de otro usuario en este teléfono. Cierra sesión e inicia con el vendedor que la comenzó.',false);else if(pendingSale)showSaleMessage('Hay una venta pendiente de confirmación. Pulsa Reintentar registro para consultar su resultado sin duplicarla.',false);}catch{logout(false);}}
-boot();setInterval(()=>{if(token&&!document.hidden)loadCatalog();},5000);
+$('confirmSale').addEventListener('click',async()=>{if(submitting||!cart.size||pendingBlocked)return;if(!pendingSale){const total=[...cart].reduce((sum,[id,q])=>{const p=products.find(x=>x.id===id);return sum+(p?Math.round(p.sale_price_cents*q):0);},0);const paid=Math.round(Number($('paidAmount').value)*100);if(!Number.isSafeInteger(paid)||paid<=0||paid>total){showSaleMessage('El importe recibido debe ser mayor que cero y no superar el total.',false);return;}pendingSale={request_id:newRequestId(),seller_id:seller.id,items:[...cart].map(([product_id,quantity])=>({product_id,quantity})),payment_method:$('paymentMethod').value,paid_amount_cents:paid,reference:$('reference').value.trim()||null};localStorage.setItem('mc_pending_sale',JSON.stringify(pendingSale));}submitting=true;$('confirmSale').disabled=true;$('confirmSale').textContent='Guardando venta…';try{const result=await api('/api/sales',{method:'POST',body:JSON.stringify(buildSaleRequest(pendingSale))});const balance=Number(result.balance_cents??(result.total_cents-result.paid_cents));showSaleMessage('Venta '+result.sale_number+' registrada. Total '+money(result.total_cents)+'. Cobrado '+money(result.paid_cents)+'.'+(balance?' Pendiente '+money(balance)+'.':''),true);cart.clear();pendingSale=null;localStorage.removeItem('mc_pending_sale');$('reference').value='';$('paidAmount').dataset.edited='';await loadCatalog();await loadSellerSummary();renderCart();}catch(error){if(error.status===400||error.status===422){pendingSale=null;localStorage.removeItem('mc_pending_sale');}showSaleMessage(error.message+(pendingSale?' Puedes volver a intentar sin duplicar la venta.':' Revisa el pedido y vuelve a confirmarlo.'),false);}finally{submitting=false;$('confirmSale').textContent=pendingSale?'Reintentar registro':'Confirmar venta';$('confirmSale').disabled=cart.size===0; }});
+async function boot(){if(!token){showLogin();return;}try{const data=await api('/api/me');seller=data.seller;await restorePending();showPos();await loadCatalog();await loadSellerSummary();if(pendingSale)$('confirmSale').textContent='Reintentar registro';if(pendingBlocked)showSaleMessage('Hay una venta pendiente de otro usuario en este teléfono. Cierra sesión e inicia con el vendedor que la comenzó.',false);else if(pendingSale)showSaleMessage('Hay una venta pendiente de confirmación. Pulsa Reintentar registro para consultar su resultado sin duplicarla.',false);}catch{logout(false);}}
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
+boot();setInterval(()=>{if(token&&!document.hidden){loadCatalog();loadSellerSummary();}},15000);
 </script></body></html>"##;

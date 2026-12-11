@@ -1,0 +1,51 @@
+name: Validate Mesa feature branch (sin instalador)
+on:
+  push:
+    branches: [feature/mesa-control-operativo-0.9.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+      - name: Preparar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Preparar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Preparar Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Validar migraciones y reglas SQLite
+        run: python scripts/validate-db.py
+      - name: Instalar dependencias web
+        run: npm install
+      - name: Compilar interfaz web (sin EXE)
+        run: npm run build
+      - name: Generar icono temporal requerido por Tauri
+        shell: pwsh
+        run: |
+          python -m pip install pillow
+          New-Item -ItemType Directory -Force src-tauri/icons | Out-Null
+          @'
+          from PIL import Image, ImageDraw, ImageFont
+          im = Image.new("RGBA", (256,256), (24,42,41,255))
+          d = ImageDraw.Draw(im)
+          d.rounded_rectangle((22,22,234,234), radius=48, fill=(226,240,233,255))
+          try:
+              f = ImageFont.truetype("arial.ttf", 150)
+          except:
+              f = ImageFont.load_default()
+          d.text((65,25), "M", font=f, fill=(29,96,77,255), stroke_width=1)
+          d.ellipse((178,174,205,201), fill=(197,139,75,255))
+          im.save("src-tauri/icons/icon.ico", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
+          '@ | Set-Content -Encoding utf8 make_icon.py
+          python make_icon.py
+      - name: Comprobar código Rust (sin instalador)
+        run: cargo check --manifest-path src-tauri/Cargo.toml

@@ -17,8 +17,10 @@ def main():
         db.executescript((MIGRATIONS / "002_inventory.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "003_final_modules.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "004_lan_sales.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "005_cash_register.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "006_product_images.sql").read_text(encoding="utf-8"))
 
-        required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests"}
+        required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required - present
         assert not missing, f"Faltan tablas: {sorted(missing)}"
@@ -65,6 +67,9 @@ def main():
         db.execute("""INSERT INTO financial_accounts(name,account_type,opening_balance_cents)
                       VALUES('Caja LAN prueba','CASH',100000)""")
         cash_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status)
+                      VALUES('CJ-TEST-001',?,50000,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN')""", (cash_id,))
+        shift_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
         db.execute("""INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,created_by)
                       VALUES('VTA-LAN-TEST','2026-12-10T12:00:00',200,0,0,200,'DRAFT',?)""", (seller_id,))
         sale_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -83,6 +88,16 @@ def main():
                       WHERE origin_table='sale_items' AND origin_id=(SELECT id FROM sale_items WHERE sale_id=?)""",
                       (sale_id,)).fetchone()[0]
         assert movement_seller == seller_id, "El Kardex no conserva el vendedor que registró la venta"
+        shift_expected = db.execute("""SELECT s.opening_cash_cents+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN amount_cents ELSE -amount_cents END)
+                      FROM financial_movements WHERE account_id=s.account_id AND status='POSTED'
+                      AND julianday(created_at)>=julianday(s.opened_at)),0)
+                      FROM cash_register_sessions s WHERE s.id=?""", (shift_id,)).fetchone()[0]
+        assert shift_expected == 50200, f"El turno no calculó el efectivo esperado: {shift_expected}"
+        db.execute("""UPDATE cash_register_sessions SET closing_cash_cents=50200,expected_cash_cents=50200,difference_cents=0,
+                      closed_at=strftime('%Y-%m-%dT%H:%M:%f','now'),status='CLOSED' WHERE id=?""", (shift_id,))
+        assert db.execute("SELECT status FROM cash_register_sessions WHERE id=?", (shift_id,)).fetchone()[0] == "CLOSED"
+        image_columns = {r["name"] for r in db.execute("PRAGMA table_info(inventory_items)")}
+        assert {"image_data", "image_mime", "image_updated_at"} <= image_columns, "Faltan columnas de imágenes de productos"
         sale_audit = db.execute("SELECT user_id FROM audit_log WHERE table_name='sales' AND record_id=? ORDER BY id DESC LIMIT 1",
                                 (str(sale_id),)).fetchone()[0]
         assert sale_audit == seller_id, "La auditoría de la venta no identifica al vendedor"
@@ -95,7 +110,7 @@ def main():
 
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–004, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–006, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
         return 0
     finally:
         db.close()
