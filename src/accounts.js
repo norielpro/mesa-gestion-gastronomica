@@ -53,3 +53,42 @@ export async function accountSummary(){
  const a=await listAccounts(),m=await listMovements(null,8);
  return {accounts:a,movements:m};
 }
+
+export async function currentCashSession(accountId){
+ const x=await db();
+ const rows=await x.select(`SELECT s.*,a.name account_name,
+ s.opening_cash_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END)
+ FROM financial_movements m WHERE m.account_id=s.account_id AND m.status='POSTED'
+ AND julianday(m.created_at)>=julianday(s.opened_at)),0) expected_cash_cents
+ FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id
+ WHERE s.account_id=$1 AND s.status='OPEN' LIMIT 1`,[accountId]);
+ return rows[0]||null;
+}
+export async function openCashSession({accountId,openingCash}){
+ const x=await db(),value=cents(openingCash);
+ if(!accountId||value<0||!Number.isSafeInteger(value))throw Error('Indica una caja y un fondo inicial válido.');
+ const a=await x.select("SELECT id FROM financial_accounts WHERE id=$1 AND account_type='CASH' AND is_active=1",[accountId]);
+ if(!a.length)throw Error('Selecciona una cuenta de efectivo activa.');
+ const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
+ const n=await x.select("SELECT COUNT(*) n FROM cash_register_sessions WHERE substr(opened_at,1,10)=strftime('%Y-%m-%d','now')");
+ const number='CJ-'+day+'-'+String(Number(n[0]?.n||0)+1).padStart(3,'0');
+ const r=await x.execute("INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status) VALUES($1,$2,$3,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN')",[number,accountId,value]);
+ return {id:r.lastInsertId,number};
+}
+export async function closeCashSession({sessionId,closingCash,notes='' }){
+ const x=await db(),value=cents(closingCash);
+ if(!sessionId||value<0||!Number.isSafeInteger(value))throw Error('Introduce el efectivo contado correctamente.');
+ const r=await x.execute(`UPDATE cash_register_sessions
+ SET closing_cash_cents=$1,
+ expected_cash_cents=opening_cash_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END)
+ FROM financial_movements m WHERE m.account_id=cash_register_sessions.account_id AND m.status='POSTED'
+ AND julianday(m.created_at)>=julianday(cash_register_sessions.opened_at)),0),
+ difference_cents=$1-(opening_cash_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END)
+ FROM financial_movements m WHERE m.account_id=cash_register_sessions.account_id AND m.status='POSTED'
+ AND julianday(m.created_at)>=julianday(cash_register_sessions.opened_at)),0)),
+ closed_at=strftime('%Y-%m-%dT%H:%M:%f','now'),status='CLOSED',notes=$2
+ WHERE id=$3 AND status='OPEN'`,[value,String(notes||'').trim()||null,sessionId]);
+ if(!r.rowsAffected)throw Error('El turno ya está cerrado o no existe.');
+ const rows=await x.select('SELECT expected_cash_cents,difference_cents FROM cash_register_sessions WHERE id=$1',[sessionId]);
+ return rows[0];
+}
