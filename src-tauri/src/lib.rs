@@ -30,6 +30,12 @@ pub fn run() {
             sql: include_str!("../migrations/003_final_modules.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 4,
+            description: "idempotencia de ventas desde vendedores LAN",
+            sql: include_str!("../migrations/004_lan_sales.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
