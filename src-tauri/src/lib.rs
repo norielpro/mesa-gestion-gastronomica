@@ -1,3 +1,4 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
 mod lan_server;
 
 use std::{fs, sync::{Arc, RwLock}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
@@ -94,7 +95,8 @@ pub fn run() {
             create_lan_seller,
             list_lan_sellers,
             set_lan_seller_active,
-            set_lan_seller_password
+            set_lan_seller_password,
+            save_inventory_item_image
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Contabilidad MenuCraft");
@@ -209,4 +211,31 @@ async fn set_lan_seller_password(
     state: tauri::State<'_, lan_server::LanAppState>,
 ) -> Result<(), String> {
     lan_server::set_seller_password(&state, user_id, password).await
+}
+
+#[tauri::command]
+async fn save_inventory_item_image(
+    product_id: i64,
+    image_data: String,
+    mime_type: String,
+    state: tauri::State<'_, lan_server::LanAppState>,
+) -> Result<(), String> {
+    if product_id <= 0 || mime_type != "image/webp" {
+        return Err("La imagen debe ser WebP y pertenecer a un producto válido.".into());
+    }
+    let bytes = STANDARD.decode(image_data.as_bytes())
+        .map_err(|_| "No se pudo leer la imagen seleccionada.".to_string())?;
+    if bytes.is_empty() || bytes.len() > 600_000 {
+        return Err("La imagen optimizada supera el límite de 600 KB.".into());
+    }
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+        return Err("El archivo recibido no es una imagen WebP válida.".into());
+    }
+    let result = sqlx::query("UPDATE inventory_items SET image_data=?,image_mime='image/webp',image_updated_at=strftime('%Y-%m-%dT%H:%M:%f','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=?")
+        .bind(bytes).bind(product_id).execute(&state.pool).await
+        .map_err(|e| format!("No se pudo guardar la fotografía: {e}"))?;
+    if result.rows_affected() == 0 {
+        return Err("No se encontró el producto seleccionado.".into());
+    }
+    Ok(())
 }
