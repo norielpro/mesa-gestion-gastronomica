@@ -36,6 +36,12 @@ pub fn run() {
             sql: include_str!("../migrations/004_lan_sales.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 5,
+            description: "apertura y cierre de caja por turnos",
+            sql: include_str!("../migrations/005_cash_register.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
