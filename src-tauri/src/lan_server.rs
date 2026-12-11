@@ -129,6 +129,32 @@ pub async fn list_sellers(state: &LanAppState) -> Result<Vec<SellerSummary>, Str
         .collect()
 }
 
+pub async fn set_seller_password(
+    state: &LanAppState,
+    user_id: i64,
+    password: String,
+) -> Result<(), String> {
+    if !(8..=72).contains(&password.len()) {
+        return Err("La contraseña debe tener entre 8 y 72 caracteres.".into());
+    }
+    let salt = SaltString::encode_b64(Uuid::new_v4().as_bytes())
+        .map_err(|_| "No se pudo generar la protección de la contraseña.".to_string())?;
+    let password_hash = Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map_err(|_| "No se pudo proteger la contraseña.".to_string())?
+        .to_string();
+    let result = sqlx::query("UPDATE users SET password_hash=?,must_change_password=0,updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=? AND role='CASHIER'")
+        .bind(password_hash).bind(user_id).execute(&state.pool).await
+        .map_err(|e| format!("No se pudo cambiar la contraseña: {e}"))?;
+    if result.rows_affected() == 0 {
+        return Err("No se encontró ese vendedor.".into());
+    }
+    if let Ok(mut sessions) = state.sessions.lock() {
+        sessions.retain(|_, session| session.user_id != user_id);
+    }
+    Ok(())
+}
+
 pub async fn set_seller_active(
     state: &LanAppState,
     user_id: i64,
