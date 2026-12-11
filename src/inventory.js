@@ -45,6 +45,7 @@ export async function createInventoryItem({sku,name,description,categoryId,unitI
  VALUES($1,$2,$3,$4,$5,$6,$7,0,$8,$9,1,$10)`,[String(sku||'').trim()||null,n,String(description||'').trim()||null,categoryId||null,unitId,itemType,min,cost,price,String(notes||'').trim()||null]);
  if(q>0)await x.execute(`INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date,notes)
  VALUES($1,'ADJUSTMENT_IN','IN',$2,$3,$4,'Existencia inicial')`,[r.lastInsertId,q,cost,today()]);
+ await refreshLanCatalog(x).catch(()=>{});
  return r.lastInsertId;
 }
 export async function updateInventoryItem({id,sku,name,description,categoryId,unitId,itemType,minimumStock,salePrice,notes,isActive=true}){
@@ -77,6 +78,7 @@ export async function addInventoryMovement({itemId,direction,movementType,quanti
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||today()))throw Error('La fecha no es válida.');
  const r=await x.execute(`INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date,notes,allow_negative)
  VALUES($1,$2,$3,$4,$5,$6,$7,0)`,[itemId,movementType,direction,q,cost,date||today(),String(notes||'').trim()||null]);
+ await refreshLanCatalog(x).catch(()=>{});
  return r.lastInsertId;
 }
 export async function listInventoryMovements({itemId=null,from=null,to=null,limit=300}={}){
