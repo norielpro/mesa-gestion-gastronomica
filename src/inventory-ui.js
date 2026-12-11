@@ -7,7 +7,7 @@ const moveNames={PURCHASE:'Compra / entrada',ADJUSTMENT_IN:'Ajuste de entrada',R
 let categories=[],units=[],items=[];
 const modal=(title,body)=>'<div class="inv-modal" id="invModal"><section class="inv-modal-card" role="dialog" aria-modal="true"><div class="inv-modal-head"><h2>'+title+'</h2><button type="button" id="closeInvModal" aria-label="Cerrar">×</button></div>'+body+'</section></div>';
 function page(){return `<div class="page-heading"><div><div class="eyebrow">RECURSOS · ETAPA 6</div><h1>Insumos e inventario</h1><p>Controla existencias, costos, entradas, salidas y movimientos de cada insumo.</p></div><span class="currency-pill">Moneda única: CUP</span></div>
-<div class="inv-metrics" id="invMetrics"><div class="inv-loading">Calculando inventario…</div></div>
+<div class="inv-metrics" id="invMetrics"><div class="inv-loading">Calculando inventario…</div></div><section class="panel inv-alert-panel" id="invAlerts" aria-live="polite"><div class="inv-alert-head"><div><h2>Alertas de inventario</h2><p>Productos agotados o por debajo de su existencia mínima.</p></div><span class="inv-alert-count">Revisando…</span></div><div class="inv-alert-list">Consultando existencias…</div></section>
 <div class="inv-toolbar"><div><h2>Catálogo de insumos</h2><p>Las existencias y el valor se calculan a partir del Kardex.</p></div><div class="inv-actions"><button class="secondary-btn" id="newInvMovement">＋ Movimiento</button><button class="primary-btn" id="newInvItem">＋ Nuevo insumo</button></div></div>
 <section class="panel inv-stock-panel"><div class="inv-filters"><label class="inv-search"><span>Buscar insumo</span><input id="invSearch" type="search" placeholder="Nombre o código…"></label><label><span>Categoría</span><select id="invCategoryFilter"><option value="">Todas</option></select></label><label><span>Existencias</span><select id="invStockFilter"><option value="ALL">Todas</option><option value="LOW">Stock bajo</option><option value="ZERO">Sin existencia</option><option value="OK">Stock suficiente</option></select></label></div><div id="invRows" class="inv-table-wrap">Cargando catálogo…</div></section>
 <section class="panel inv-kardex-panel"><div class="inv-kardex-head"><div><h2>Kardex · Historial de movimientos</h2><p>Entradas, salidas y ajustes registrados.</p></div><label><span>Filtrar por insumo</span><select id="invKardexFilter"><option value="">Todos los insumos</option></select></label></div><div id="invKardex" class="inv-table-wrap">Cargando movimientos…</div></section><div id="invModalHost"></div>`;}
@@ -22,6 +22,17 @@ function renderRows(){
  return '<tr><td><b>'+esc(i.name)+'</b><small>'+(i.sku?'Código: '+esc(i.sku):types[i.item_type]||'Insumo')+'</small></td><td>'+esc(i.category_name||'Sin categoría')+'</td><td class="inv-quantity">'+qty(stock,Number(i.decimal_places||3))+' '+esc(i.unit_abbreviation)+'</td><td>'+qty(min,Number(i.decimal_places||3))+' '+esc(i.unit_abbreviation)+'</td><td>'+money(i.current_cost_cents)+'</td><td class="inv-value">'+money(i.stock_value_cents)+'</td><td>'+status+'</td><td><div class="inv-row-actions"><button data-move="'+i.id+'">Mover</button><button data-edit="'+i.id+'">Editar</button><button data-kardex="'+i.id+'">Kardex</button></div></td></tr>';
  }).join('')+'</tbody></table>';
 }
+function renderAlerts(){
+ const box=$('#invAlerts');if(!box)return;
+ const alerts=items.filter(i=>i.is_active && Number(i.current_stock)<=Number(i.minimum_stock));
+ const count=box.querySelector('.inv-alert-count'),list=box.querySelector('.inv-alert-list');
+ count.textContent=alerts.length+' aviso(s)';
+ if(!alerts.length){list.innerHTML='<div class="inv-alert-ok">✓ Todos los insumos activos están por encima del stock mínimo.</div>';return;}
+ list.innerHTML=alerts.sort((a,b)=>Number(a.current_stock)-Number(b.current_stock)).map(i=>{
+  const empty=Number(i.current_stock)<=0;
+  return '<article class="inv-alert-row '+(empty?'is-zero':'is-low')+'"><span class="inv-alert-symbol">'+(empty?'!':'↓')+'</span><div><b>'+esc(i.name)+'</b><small>'+(empty?'Producto agotado':'Existencia por debajo del mínimo')+'</small></div><strong>'+qty(i.current_stock,Number(i.decimal_places||3))+' / '+qty(i.minimum_stock,Number(i.decimal_places||3))+' '+esc(i.unit_abbreviation)+'</strong><button type="button" data-alert-move="'+i.id+'">Revisar</button></article>';
+ }).join('');
+}
 function renderKardex(rows){const box=$('#invKardex');if(!box)return;if(!rows.length){box.innerHTML='<div class="inv-empty">Todavía no hay movimientos de inventario.</div>';return;}
  box.innerHTML='<table><thead><tr><th>Fecha</th><th>Insumo</th><th>Tipo</th><th>Entrada</th><th>Salida</th><th>Costo unitario</th><th>Observación</th></tr></thead><tbody>'+rows.map(m=>'<tr><td>'+esc(m.movement_date)+'</td><td><b>'+esc(m.item_name)+'</b></td><td>'+esc(moveNames[m.movement_type]||m.movement_type)+'</td><td class="inv-in">'+(m.direction==='IN'?qty(m.quantity)+' '+esc(m.unit_abbreviation):'—')+'</td><td class="inv-out">'+(m.direction==='OUT'?qty(m.quantity)+' '+esc(m.unit_abbreviation):'—')+'</td><td>'+money(m.unit_cost_cents)+'</td><td>'+esc(m.notes||'—')+'</td></tr>').join('')+'</tbody></table>';
 }
@@ -29,7 +40,7 @@ async function refresh(){
  try{
   const search=$('#invSearch')?.value||'',categoryId=$('#invCategoryFilter')?.value||null;
   const [s,all,moves]=await Promise.all([inventorySummary(),listInventoryItems({activeOnly:false,search,categoryId}),listInventoryMovements({itemId:$('#invKardexFilter')?.value||null})]);
-  items=all;renderMetrics(s);renderRows();renderKardex(moves);
+  items=all;renderMetrics(s);renderAlerts();renderRows();renderKardex(moves);
   const opts=all.map(i=>'<option value="'+i.id+'">'+esc(i.name)+'</option>').join('');
   const k=$('#invKardexFilter'),old=k.value;k.innerHTML='<option value="">Todos los insumos</option>'+opts;k.value=old;
  }catch(e){$('#invRows').innerHTML='<div class="inv-error">'+esc(e.message)+'</div>';}
@@ -66,7 +77,7 @@ function openMovement(itemId=null){
 function bind(){
  $('#newInvItem').onclick=()=>openItem();$('#newInvMovement').onclick=()=>openMovement();
  $('#invSearch').addEventListener('input',refresh);$('#invCategoryFilter').addEventListener('change',refresh);$('#invStockFilter').addEventListener('change',renderRows);$('#invKardexFilter').addEventListener('change',async()=>{try{renderKardex(await listInventoryMovements({itemId:$('#invKardexFilter').value||null}));}catch(e){$('#invKardex').textContent=e.message;}});
- $('#invRows').addEventListener('click',e=>{const m=e.target.closest('[data-move]'),ed=e.target.closest('[data-edit]'),k=e.target.closest('[data-kardex]');if(m)openMovement(Number(m.dataset.move));else if(ed)openItem(Number(ed.dataset.edit));else if(k){$('#invKardexFilter').value=k.dataset.kardex;$('#invKardexFilter').dispatchEvent(new Event('change'));$('#invKardex').scrollIntoView({behavior:'smooth',block:'start'});}});
+ $('#invAlerts').addEventListener('click',e=>{const b=e.target.closest('[data-alert-move]');if(b)openMovement(Number(b.dataset.alertMove));});\n $('#invRows').addEventListener('click',e=>{const m=e.target.closest('[data-move]'),ed=e.target.closest('[data-edit]'),k=e.target.closest('[data-kardex]');if(m)openMovement(Number(m.dataset.move));else if(ed)openItem(Number(ed.dataset.edit));else if(k){$('#invKardexFilter').value=k.dataset.kardex;$('#invKardexFilter').dispatchEvent(new Event('change'));$('#invKardex').scrollIntoView({behavior:'smooth',block:'start'});}});
  refresh();
 }
 async function render(){const key=(location.hash.replace('#/','').split('/')[0]||'dashboard');if(key!=='inventario')return;const host=$('#pageContent');if(!host)return;host.innerHTML=page();try{[categories,units]=await Promise.all([listInventoryCategories(),listUnits()]);fillMeta();bind();}catch(e){$('#invRows').innerHTML='<div class="inv-error">'+esc(e.message)+'</div>';}}
