@@ -33,7 +33,7 @@ self.addEventListener('fetch', event => {
         if (keys.length > 150) await Promise.all(keys.slice(0, keys.length - 150).map(key => cache.delete(key)));
       }
       return response;
-    }));
+    }).catch(() => new Response('', { status: 504 })));
     return;
   }
 
