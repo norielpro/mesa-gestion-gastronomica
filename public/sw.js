@@ -1,6 +1,6 @@
 const SHELL_CACHE = 'mesa-shell-v8';
 const IMAGE_CACHE = 'mesa-product-images-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest'];
+const APP_SHELL = ['/'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(APP_SHELL)));
