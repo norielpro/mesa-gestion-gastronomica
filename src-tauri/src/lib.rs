@@ -1,8 +1,8 @@
 mod lan_server;
 
-use tauri::Manager;
-use tauri_plugin_sql::{Migration, MigrationKind};
 use std::sync::{Arc, RwLock};
+use tauri::Manager;
+use tauri_plugin_sql::{DbInstances, DbPool, Migration, MigrationKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -45,15 +45,38 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            // El servidor LAN publica únicamente un catálogo comercial reducido.
-            // SQLite permanece en la computadora y nunca se expone por la red.
-            let catalog = Arc::new(RwLock::new(Vec::<serde_json::Value>::new()));
-            let info = lan_server::start(catalog.clone());
+            // Reutiliza el mismo pool SQLite que administra tauri-plugin-sql.
+            // No se crea una segunda base ni se adivina la ruta del archivo.
+            let instances = app.state::<DbInstances>();
+            let pool = tauri::async_runtime::block_on(async {
+                let guard = instances.0.read().await;
+                match guard.get("sqlite:mesa.db") {
+                    Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),
+                    _ => Err(std::io::Error::new(
+                        std::io::ErrorKind::NotFound,
+                        "No se encontró el pool SQLite principal de MenuCraft.",
+                    )),
+                }
+            })?;
+
+            let lan_state = lan_server::LanAppState::new(pool);
+            let info = lan_server::start(lan_state.clone());
             app.manage(info);
+            app.manage(lan_state);
+
+            // Se conserva la sincronización en memoria usada por versiones
+            // anteriores; el punto de venta nuevo consulta SQLite directamente.
+            let catalog = Arc::new(RwLock::new(Vec::<serde_json::Value>::new()));
             app.manage(lan_server::LanCatalogState(catalog));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_lan_server_info, set_lan_catalog])
+        .invoke_handler(tauri::generate_handler![
+            get_lan_server_info,
+            set_lan_catalog,
+            create_lan_seller,
+            list_lan_sellers,
+            set_lan_seller_active
+        ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Contabilidad MenuCraft");
 }
@@ -84,4 +107,30 @@ fn set_lan_catalog(
     let mut catalog = state.0.write().map_err(|_| "No se pudo actualizar el catálogo local.".to_string())?;
     *catalog = items;
     Ok(count)
+}
+
+#[tauri::command]
+async fn create_lan_seller(
+    username: String,
+    full_name: String,
+    password: String,
+    state: tauri::State<'_, lan_server::LanAppState>,
+) -> Result<i64, String> {
+    lan_server::create_seller(&state, username, full_name, password).await
+}
+
+#[tauri::command]
+async fn list_lan_sellers(
+    state: tauri::State<'_, lan_server::LanAppState>,
+) -> Result<Vec<lan_server::SellerSummary>, String> {
+    lan_server::list_sellers(&state).await
+}
+
+#[tauri::command]
+async fn set_lan_seller_active(
+    user_id: i64,
+    active: bool,
+    state: tauri::State<'_, lan_server::LanAppState>,
+) -> Result<(), String> {
+    lan_server::set_seller_active(&state, user_id, active).await
 }
