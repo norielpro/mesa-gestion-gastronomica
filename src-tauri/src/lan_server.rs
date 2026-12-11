@@ -569,7 +569,7 @@ async fn api_seller_summary(state: &LanAppState, session: SellerSession) -> Http
     let recent = sqlx::query(
         "SELECT s.sale_number,s.sold_at,s.total_cents, \
          COALESCE((SELECT SUM(p.amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) AS paid_cents \
-         FROM sales s WHERE s.created_by=? AND s.status='COMPLETED' ORDER BY s.id DESC LIMIT 5"
+         FROM sales s WHERE s.created_by=? AND s.status='COMPLETED' AND date(s.sold_at)=date('now','localtime') ORDER BY s.id DESC LIMIT 5"
     ).bind(session.user_id).fetch_all(&state.pool).await;
     let recent_sales: Vec<Value> = match recent {
         Ok(rows) => rows.into_iter().map(|row| json!({
