@@ -747,6 +747,8 @@ const SELLER_PAGE: &str = r##"<!doctype html>
 <script>
 const $=id=>document.getElementById(id),money=c=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'CUP'}).format((Number(c)||0)/100),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=sessionStorage.getItem('mc_lan_token')||'',seller=null,products=[],cart=new Map(),category='Todos',pendingSale=null,pendingBlocked=false,submitting=false;
+const invitedUsername=new URLSearchParams(location.search).get('usuario');
+if(invitedUsername && invitedUsername.length<=32){$('username').value=invitedUsername;$('password').focus();}
 const newRequestId=()=>{if(window.crypto&&typeof window.crypto.randomUUID==='function')return window.crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});};
 async function api(path,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const response=await fetch(path,{...options,headers,cache:'no-store'});const data=await response.json().catch(()=>({}));if(response.status===401&&path!=='/api/login'){logout(false);throw Error(data.error||'La sesión terminó.');}if(!response.ok){const error=new Error(data.error||'No se pudo completar la operación.');error.status=response.status;throw error;}return data;}
 function showPos(){ $('loginView').hidden=true;$('posView').hidden=false;$('sellerHeader').hidden=false;$('networkPill').hidden=true;$('sellerName').textContent=seller?.full_name||'';}
