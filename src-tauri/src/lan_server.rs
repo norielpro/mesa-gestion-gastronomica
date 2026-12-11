@@ -258,6 +258,7 @@ struct HttpRequest {
     path: String,
     headers: HashMap<String, String>,
     body: Vec<u8>,
+    remote_addr: String,
 }
 
 fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, (&'static str, &'static str)> {
@@ -321,6 +322,7 @@ fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, (&'static st
         path,
         headers,
         body: bytes[end + 4..total].to_vec(),
+        remote_addr: String::new(),
     })
 }
 
@@ -448,6 +450,7 @@ async fn api_login(body: &[u8], state: &LanAppState, remote_addr: &str) -> HttpR
     };
 
     let Some(row) = row else {
+        record_failed_login(state, remote_addr);
         return HttpResponse::json("401 Unauthorized", json!({"ok":false,"error":"Usuario o contraseña incorrectos."}));
     };
     let user_id: i64 = row.get("id");
@@ -461,6 +464,7 @@ async fn api_login(body: &[u8], state: &LanAppState, remote_addr: &str) -> HttpR
         .ok()
         .is_some_and(|hash| Argon2::default().verify_password(input.password.as_bytes(), &hash).is_ok());
     if !valid || is_active != 1 || role != "CASHIER" {
+        record_failed_login(state, remote_addr);
         return HttpResponse::json("401 Unauthorized", json!({"ok":false,"error":"Usuario o contraseña incorrectos."}));
     }
 
