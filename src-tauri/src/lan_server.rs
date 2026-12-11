@@ -595,7 +595,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             let decimal_places: i64 = row.get("decimal_places");
             let stock: f64 = row.get("stock");
             let scale = 10_f64.powi(decimal_places.clamp(0, 4) as i32);
-            if price <= 0 || quantity * scale - (quantity * scale).round() > 0.000001 {
+            if price <= 0 || (quantity * scale - (quantity * scale).round()).abs() > 0.000001 {
                 return Err(format!("La cantidad de {name} no respeta la unidad de medida."));
             }
             if stock + 0.0000001 < quantity {
