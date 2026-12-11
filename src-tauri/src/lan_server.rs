@@ -1,13 +1,48 @@
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream, UdpSocket};
-use std::thread;
-use std::sync::{Arc, RwLock};
-use serde_json::Value;
-use std::time::Duration;
+use argon2::{
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Argon2,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sqlx::{Row, SqlitePool};
+use std::{
+    collections::{BTreeMap, HashMap},
+    io::{Read, Write},
+    net::{TcpListener, TcpStream, UdpSocket},
+    sync::{Arc, Mutex, RwLock},
+    thread,
+    time::{Duration, Instant},
+};
+use uuid::Uuid;
 
 const PORT: u16 = 8765;
+const MAX_REQUEST_BYTES: usize = 64 * 1024;
+const SESSION_HOURS: u64 = 12;
 
 pub struct LanCatalogState(pub Arc<RwLock<Vec<Value>>>);
+
+#[derive(Clone)]
+pub struct LanAppState {
+    pub(crate) pool: SqlitePool,
+    sessions: Arc<Mutex<HashMap<String, SellerSession>>>,
+}
+
+#[derive(Clone)]
+struct SellerSession {
+    user_id: i64,
+    username: String,
+    full_name: String,
+    expires_at: Instant,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SellerSummary {
+    pub id: i64,
+    pub username: String,
+    pub full_name: String,
+    pub is_active: bool,
+    pub last_login_at: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct LanServerInfo {
@@ -19,9 +54,104 @@ pub struct LanServerInfo {
     pub message: String,
 }
 
-/// Starts a small HTTP server for the local establishment network.
-/// This first stage deliberately exposes only a status page and health check.
-pub fn start(catalog: Arc<RwLock<Vec<Value>>>) -> LanServerInfo {
+impl LanAppState {
+    pub fn new(pool: SqlitePool) -> Self {
+        Self {
+            pool,
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+}
+
+pub async fn create_seller(
+    state: &LanAppState,
+    username: String,
+    full_name: String,
+    password: String,
+) -> Result<i64, String> {
+    let username = username.trim().to_lowercase();
+    let full_name = full_name.trim();
+    if !(3..=32).contains(&username.len())
+        || !username.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+    {
+        return Err("El usuario debe tener entre 3 y 32 caracteres: letras, números, punto, guion o guion bajo.".into());
+    }
+    if !(2..=80).contains(&full_name.chars().count()) {
+        return Err("Escribe el nombre del vendedor (2 a 80 caracteres).".into());
+    }
+    if !(8..=72).contains(&password.len()) {
+        return Err("La contraseña debe tener entre 8 y 72 caracteres.".into());
+    }
+
+    let salt = SaltString::encode_b64(Uuid::new_v4().as_bytes())
+        .map_err(|_| "No se pudo generar la protección de la contraseña.".to_string())?;
+    let password_hash = Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map_err(|_| "No se pudo proteger la contraseña.".to_string())?
+        .to_string();
+
+    let result = sqlx::query(
+        "INSERT INTO users(username,full_name,password_hash,role,is_active,must_change_password) VALUES(?,?,?,'CASHIER',1,0)"
+    )
+    .bind(&username)
+    .bind(full_name)
+    .bind(password_hash)
+    .execute(&state.pool)
+    .await
+    .map_err(|e| {
+        if e.to_string().to_lowercase().contains("unique") {
+            "Ese nombre de usuario ya existe.".to_string()
+        } else {
+            format!("No se pudo crear el vendedor: {e}")
+        }
+    })?;
+    Ok(result.last_insert_rowid())
+}
+
+pub async fn list_sellers(state: &LanAppState) -> Result<Vec<SellerSummary>, String> {
+    let rows = sqlx::query(
+        "SELECT id,username,full_name,is_active,last_login_at FROM users WHERE role='CASHIER' ORDER BY full_name COLLATE NOCASE"
+    )
+    .fetch_all(&state.pool)
+    .await
+    .map_err(|e| format!("No se pudieron consultar los vendedores: {e}"))?;
+
+    rows.into_iter()
+        .map(|row| {
+            Ok(SellerSummary {
+                id: row.try_get("id").map_err(|e| e.to_string())?,
+                username: row.try_get("username").map_err(|e| e.to_string())?,
+                full_name: row.try_get("full_name").map_err(|e| e.to_string())?,
+                is_active: row.try_get::<i64, _>("is_active").map_err(|e| e.to_string())? == 1,
+                last_login_at: row.try_get("last_login_at").map_err(|e| e.to_string())?,
+            })
+        })
+        .collect()
+}
+
+pub async fn set_seller_active(
+    state: &LanAppState,
+    user_id: i64,
+    active: bool,
+) -> Result<(), String> {
+    let result = sqlx::query("UPDATE users SET is_active=?,updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=? AND role='CASHIER'")
+        .bind(if active { 1_i64 } else { 0_i64 })
+        .bind(user_id)
+        .execute(&state.pool)
+        .await
+        .map_err(|e| format!("No se pudo actualizar el vendedor: {e}"))?;
+    if result.rows_affected() == 0 {
+        return Err("No se encontró ese vendedor.".into());
+    }
+    if !active {
+        if let Ok(mut sessions) = state.sessions.lock() {
+            sessions.retain(|_, session| session.user_id != user_id);
+        }
+    }
+    Ok(())
+}
+
+pub fn start(state: LanAppState) -> LanServerInfo {
     let host = detect_lan_ipv4().unwrap_or_else(|| "127.0.0.1".to_string());
     let network_available = host != "127.0.0.1";
 
@@ -33,11 +163,11 @@ pub fn start(catalog: Arc<RwLock<Vec<Value>>>) -> LanServerInfo {
                     for incoming in listener.incoming() {
                         match incoming {
                             Ok(stream) => {
-                                // Una conexión lenta de un teléfono no debe bloquear a los demás.
+                                let state = state.clone();
                                 let _ = thread::Builder::new()
                                     .name("menucraft-lan-client".to_string())
-                                    .spawn({ let catalog = catalog.clone(); move || handle_connection(stream, catalog) });
-                            },
+                                    .spawn(move || handle_connection(stream, state));
+                            }
                             Err(error) => eprintln!("MenuCraft LAN: error de conexión: {error}"),
                         }
                     }
@@ -68,8 +198,6 @@ pub fn start(catalog: Arc<RwLock<Vec<Value>>>) -> LanServerInfo {
 }
 
 fn detect_lan_ipv4() -> Option<String> {
-    // UDP connect does not send data; it asks the OS which local interface
-    // would be used to reach an external IPv4 address.
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("192.0.2.1:80").ok()?;
     let address = socket.local_addr().ok()?.ip();
@@ -80,73 +208,452 @@ fn detect_lan_ipv4() -> Option<String> {
     }
 }
 
-fn handle_connection(mut stream: TcpStream, catalog: Arc<RwLock<Vec<Value>>>) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
-    let mut buffer = [0_u8; 4096];
-    let size = match stream.read(&mut buffer) {
-        Ok(size) if size > 0 => size,
-        _ => return,
+fn handle_connection(mut stream: TcpStream, state: LanAppState) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let request = match read_http_request(&mut stream) {
+        Ok(request) => request,
+        Err((status, message)) => {
+            let response = HttpResponse::json(status, json!({"ok":false,"error":message}));
+            write_response(&mut stream, response);
+            return;
+        }
     };
 
-    let request = String::from_utf8_lossy(&buffer[..size]);
-    let request_line = request.lines().next().unwrap_or_default();
-    let mut parts = request_line.split_whitespace();
-    let method = parts.next().unwrap_or_default();
-    let path = parts.next().unwrap_or("/").split('?').next().unwrap_or("/");
+    let response = tauri::async_runtime::block_on(route_request(request, state));
+    write_response(&mut stream, response);
+}
 
-    match (method, path) {
-        ("GET", "/") => respond(
-            &mut stream,
-            "200 OK",
-            "text/html; charset=utf-8",
-            STATUS_PAGE.as_bytes(),
-        ),
-        ("GET", "/vendedor") => respond(
-            &mut stream,
-            "200 OK",
-            "text/html; charset=utf-8",
-            SELLER_PAGE.as_bytes(),
-        ),
-        ("GET", "/api/catalog") => {
-            let snapshot = catalog.read().map(|items| items.clone()).unwrap_or_default();
-            let body = serde_json::to_vec(&snapshot).unwrap_or_else(|_| b"[]".to_vec());
-            respond(
-                &mut stream,
-                "200 OK",
-                "application/json; charset=utf-8",
-                &body,
-            );
+struct HttpRequest {
+    method: String,
+    path: String,
+    headers: HashMap<String, String>,
+    body: Vec<u8>,
+}
+
+fn read_http_request(stream: &mut TcpStream) -> Result<HttpRequest, (&'static str, &'static str)> {
+    let mut bytes = Vec::new();
+    let mut buffer = [0_u8; 4096];
+    let mut header_end = None;
+    let mut expected_total = None;
+
+    loop {
+        let read = stream.read(&mut buffer).map_err(|_| ("400 Bad Request", "No se pudo leer la solicitud."))?;
+        if read == 0 {
+            break;
         }
-        ("GET", "/api/health") => {
-            let body = format!(
-                "{{\"ok\":true,\"service\":\"Contabilidad MenuCraft LAN\",\"version\":\"0.7.2\",\"message\":\"Servidor local activo\"}}"
-            );
-            respond(
-                &mut stream,
-                "200 OK",
-                "application/json; charset=utf-8",
-                body.as_bytes(),
-            );
+        bytes.extend_from_slice(&buffer[..read]);
+        if bytes.len() > MAX_REQUEST_BYTES {
+            return Err(("413 Payload Too Large", "La solicitud supera el tamaño permitido."));
         }
-        ("OPTIONS", _) => respond(&mut stream, "204 No Content", "text/plain", b""),
-        _ => respond(
-            &mut stream,
-            "404 Not Found",
-            "application/json; charset=utf-8",
-            br#"{"ok":false,"error":"Ruta no disponible en esta etapa"}"#,
-        ),
+
+        if header_end.is_none() {
+            header_end = bytes.windows(4).position(|window| window == b"\r\n\r\n");
+            if let Some(end) = header_end {
+                let headers_text = String::from_utf8_lossy(&bytes[..end]);
+                let content_length = headers_text.lines().skip(1).find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    if name.eq_ignore_ascii_case("content-length") {
+                        value.trim().parse::<usize>().ok()
+                    } else {
+                        None
+                    }
+                }).unwrap_or(0);
+                if content_length > MAX_REQUEST_BYTES - end - 4 {
+                    return Err(("413 Payload Too Large", "El cuerpo supera el tamaño permitido."));
+                }
+                expected_total = Some(end + 4 + content_length);
+            }
+        }
+
+        if expected_total.is_some_and(|total| bytes.len() >= total) {
+            break;
+        }
+    }
+
+    let end = header_end.ok_or(("400 Bad Request", "Encabezado HTTP incompleto."))?;
+    let total = expected_total.ok_or(("400 Bad Request", "Longitud HTTP inválida."))?;
+    if bytes.len() < total {
+        return Err(("400 Bad Request", "El cuerpo HTTP llegó incompleto."));
+    }
+    let header_text = String::from_utf8_lossy(&bytes[..end]);
+    let mut lines = header_text.lines();
+    let mut first = lines.next().unwrap_or_default().split_whitespace();
+    let method = first.next().unwrap_or_default().to_string();
+    let path = first.next().unwrap_or("/").split('?').next().unwrap_or("/").to_string();
+    let mut headers = HashMap::new();
+    for line in lines {
+        if let Some((name, value)) = line.split_once(':') {
+            headers.insert(name.trim().to_ascii_lowercase(), value.trim().to_string());
+        }
+    }
+    Ok(HttpRequest {
+        method,
+        path,
+        headers,
+        body: bytes[end + 4..total].to_vec(),
+    })
+}
+
+struct HttpResponse {
+    status: &'static str,
+    content_type: &'static str,
+    body: Vec<u8>,
+}
+
+impl HttpResponse {
+    fn json(status: &'static str, value: Value) -> Self {
+        Self {
+            status,
+            content_type: "application/json; charset=utf-8",
+            body: serde_json::to_vec(&value).unwrap_or_else(|_| b"{\"ok\":false}".to_vec()),
+        }
+    }
+    fn html(body: &'static str) -> Self {
+        Self {
+            status: "200 OK",
+            content_type: "text/html; charset=utf-8",
+            body: body.as_bytes().to_vec(),
+        }
     }
 }
 
-fn respond(stream: &mut TcpStream, status: &str, content_type: &str, body: &[u8]) {
+fn write_response(stream: &mut TcpStream, response: HttpResponse) {
     let headers = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n",
-        body.len()
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n\r\n",
+        response.status,
+        response.content_type,
+        response.body.len()
     );
     let _ = stream.write_all(headers.as_bytes());
-    let _ = stream.write_all(body);
+    let _ = stream.write_all(&response.body);
 }
 
+async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse {
+    match (request.method.as_str(), request.path.as_str()) {
+        ("GET", "/") => HttpResponse::html(STATUS_PAGE),
+        ("GET", "/vendedor") => HttpResponse::html(SELLER_PAGE),
+        ("GET", "/api/health") => HttpResponse::json("200 OK", json!({
+            "ok":true,"service":"Contabilidad MenuCraft LAN","message":"Servidor local activo"
+        })),
+        ("POST", "/api/login") => api_login(&request.body, &state).await,
+        ("POST", "/api/logout") => {
+            if let Some(token) = bearer_token(&request.headers) {
+                if let Ok(mut sessions) = state.sessions.lock() {
+                    sessions.remove(&token);
+                }
+            }
+            HttpResponse::json("200 OK", json!({"ok":true}))
+        }
+        ("GET", "/api/me") => match authenticated_session(&request.headers, &state) {
+            Some(session) => HttpResponse::json("200 OK", json!({
+                "ok":true,"seller":{"id":session.user_id,"username":session.username,"full_name":session.full_name}
+            })),
+            None => unauthorized(),
+        },
+        ("GET", "/api/catalog") => {
+            if authenticated_session(&request.headers, &state).is_none() {
+                return unauthorized();
+            }
+            api_catalog(&state).await
+        }
+        ("POST", "/api/sales") => {
+            let Some(session) = authenticated_session(&request.headers, &state) else {
+                return unauthorized();
+            };
+            api_create_sale(&request.body, &state, session).await
+        }
+        _ => HttpResponse::json("404 Not Found", json!({"ok":false,"error":"Ruta no disponible."})),
+    }
+}
+
+fn bearer_token(headers: &HashMap<String, String>) -> Option<String> {
+    headers.get("authorization")
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|value| value.len() == 32 && value.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(str::to_string)
+}
+
+fn authenticated_session(headers: &HashMap<String, String>, state: &LanAppState) -> Option<SellerSession> {
+    let token = bearer_token(headers)?;
+    let mut sessions = state.sessions.lock().ok()?;
+    let session = sessions.get(&token)?.clone();
+    if session.expires_at <= Instant::now() {
+        sessions.remove(&token);
+        None
+    } else {
+        Some(session)
+    }
+}
+
+fn unauthorized() -> HttpResponse {
+    HttpResponse::json("401 Unauthorized", json!({"ok":false,"error":"La sesión no es válida. Inicia sesión nuevamente."}))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LoginInput {
+    username: String,
+    password: String,
+}
+
+async fn api_login(body: &[u8], state: &LanAppState) -> HttpResponse {
+    let input: LoginInput = match serde_json::from_slice(body) {
+        Ok(input) => input,
+        Err(_) => return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Completa usuario y contraseña."})),
+    };
+    let row = match sqlx::query(
+        "SELECT id,username,full_name,password_hash,is_active,role FROM users WHERE username=? COLLATE NOCASE"
+    )
+    .bind(input.username.trim())
+    .fetch_optional(&state.pool)
+    .await {
+        Ok(row) => row,
+        Err(_) => return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo validar el acceso."})),
+    };
+
+    let Some(row) = row else {
+        return HttpResponse::json("401 Unauthorized", json!({"ok":false,"error":"Usuario o contraseña incorrectos."}));
+    };
+    let user_id: i64 = row.get("id");
+    let username: String = row.get("username");
+    let full_name: String = row.get("full_name");
+    let password_hash: String = row.get("password_hash");
+    let is_active: i64 = row.get("is_active");
+    let role: String = row.get("role");
+
+    let valid = PasswordHash::new(&password_hash)
+        .ok()
+        .is_some_and(|hash| Argon2::default().verify_password(input.password.as_bytes(), &hash).is_ok());
+    if !valid || is_active != 1 || role != "CASHIER" {
+        return HttpResponse::json("401 Unauthorized", json!({"ok":false,"error":"Usuario o contraseña incorrectos."}));
+    }
+
+    let _ = sqlx::query("UPDATE users SET last_login_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=?")
+        .bind(user_id).execute(&state.pool).await;
+    let _ = sqlx::query("INSERT INTO audit_log(table_name,record_id,action,user_id,detail) VALUES('users',?,'LOGIN',?,'Acceso desde punto de venta LAN')")
+        .bind(user_id.to_string()).bind(user_id).execute(&state.pool).await;
+
+    let token = Uuid::new_v4().simple().to_string();
+    let session = SellerSession {
+        user_id,
+        username: username.clone(),
+        full_name: full_name.clone(),
+        expires_at: Instant::now() + Duration::from_secs(SESSION_HOURS * 60 * 60),
+    };
+    if let Ok(mut sessions) = state.sessions.lock() {
+        sessions.retain(|_, old| old.expires_at > Instant::now());
+        sessions.insert(token.clone(), session);
+    } else {
+        return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo iniciar la sesión."}));
+    }
+
+    HttpResponse::json("200 OK", json!({
+        "ok":true,"token":token,"expires_in":SESSION_HOURS*60*60,
+        "seller":{"id":user_id,"username":username,"full_name":full_name}
+    }))
+}
+
+async fn api_catalog(state: &LanAppState) -> HttpResponse {
+    let rows = sqlx::query(
+        "SELECT i.id,i.name,COALESCE(c.name,'Otros') AS category,u.abbreviation AS unit,i.sale_price_cents \
+         FROM inventory_items i \
+         JOIN units_of_measure u ON u.id=i.unit_id \
+         LEFT JOIN inventory_categories c ON c.id=i.category_id \
+         WHERE i.is_active=1 AND i.sale_price_cents>0 \
+           AND (i.opening_quantity + COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.quantity ELSE -m.quantity END) \
+             FROM inventory_movements m WHERE m.inventory_item_id=i.id),0))>0 \
+         ORDER BY category COLLATE NOCASE,i.name COLLATE NOCASE LIMIT 5000"
+    )
+    .fetch_all(&state.pool)
+    .await;
+    match rows {
+        Ok(rows) => {
+            let items: Vec<Value> = rows.into_iter().map(|row| json!({
+                "id":row.get::<i64,_>("id"),
+                "name":row.get::<String,_>("name"),
+                "category":row.get::<String,_>("category"),
+                "unit":row.get::<String,_>("unit"),
+                "sale_price_cents":row.get::<i64,_>("sale_price_cents")
+            })).collect();
+            HttpResponse::json("200 OK", json!({"ok":true,"items":items}))
+        }
+        Err(_) => HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo leer el catálogo del establecimiento."})),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SaleInput {
+    request_id: String,
+    items: Vec<SaleLineInput>,
+    payment_method: String,
+    paid_amount_cents: i64,
+    reference: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SaleLineInput {
+    product_id: i64,
+    quantity: f64,
+}
+
+async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSession) -> HttpResponse {
+    let input: SaleInput = match serde_json::from_slice(body) {
+        Ok(input) => input,
+        Err(_) => return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Datos de venta incompletos o inválidos."})),
+    };
+    let request_id = match Uuid::parse_str(&input.request_id) {
+        Ok(id) => id.to_string(),
+        Err(_) => return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Identificador de solicitud inválido."})),
+    };
+    if input.items.is_empty() || input.items.len() > 100 {
+        return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"La venta debe contener entre 1 y 100 líneas."}));
+    }
+    if !matches!(input.payment_method.as_str(), "CASH" | "BANK_TRANSFER" | "CARD" | "MOBILE_PAYMENT" | "OTHER_BANK") {
+        return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Forma de cobro no válida."}));
+    }
+    if input.paid_amount_cents <= 0 {
+        return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"El importe recibido debe ser mayor que cero."}));
+    }
+
+    let mut quantities = BTreeMap::<i64, f64>::new();
+    for line in input.items {
+        if line.product_id <= 0 || !line.quantity.is_finite() || line.quantity <= 0.0 || line.quantity > 1_000_000.0 {
+            return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Producto o cantidad no válidos."}));
+        }
+        *quantities.entry(line.product_id).or_insert(0.0) += line.quantity;
+    }
+    if quantities.values().any(|quantity| !quantity.is_finite() || *quantity <= 0.0) {
+        return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Cantidades no válidas."}));
+    }
+
+    let mut conn = match state.pool.acquire().await {
+        Ok(conn) => conn,
+        Err(_) => return HttpResponse::json("503 Service Unavailable", json!({"ok":false,"error":"La base de datos no está disponible."})),
+    };
+    if sqlx::query("BEGIN IMMEDIATE").execute(&mut *conn).await.is_err() {
+        return HttpResponse::json("503 Service Unavailable", json!({"ok":false,"error":"No se pudo reservar la base de datos. Intenta nuevamente."}));
+    }
+
+    let result: Result<Value, String> = async {
+        if let Some(row) = sqlx::query(
+            "SELECT r.seller_id,s.sale_number,s.total_cents,COALESCE((SELECT SUM(amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) AS paid_cents \
+             FROM lan_sale_requests r JOIN sales s ON s.id=r.sale_id WHERE r.request_id=?"
+        ).bind(&request_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())? {
+            let owner: i64 = row.get("seller_id");
+            if owner != session.user_id {
+                return Err("Este identificador de solicitud ya fue utilizado.".into());
+            }
+            return Ok(json!({
+                "ok":true,"duplicate":true,"sale_number":row.get::<String,_>("sale_number"),
+                "total_cents":row.get::<i64,_>("total_cents"),"paid_cents":row.get::<i64,_>("paid_cents")
+            }));
+        }
+
+        let mut lines = Vec::new();
+        let mut subtotal: i64 = 0;
+        for (product_id, quantity) in quantities {
+            let row = sqlx::query(
+                "SELECT i.id,i.name,i.sale_price_cents,i.current_cost_cents,u.decimal_places, \
+                 i.opening_quantity+COALESCE(SUM(CASE m.direction WHEN 'IN' THEN m.quantity ELSE -m.quantity END),0) AS stock \
+                 FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id \
+                 LEFT JOIN inventory_movements m ON m.inventory_item_id=i.id \
+                 WHERE i.id=? AND i.is_active=1 GROUP BY i.id"
+            ).bind(product_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
+            let Some(row) = row else { return Err("Uno de los productos ya no está disponible.".into()); };
+            let name: String = row.get("name");
+            let price: i64 = row.get("sale_price_cents");
+            let cost: i64 = row.get("current_cost_cents");
+            let decimal_places: i64 = row.get("decimal_places");
+            let stock: f64 = row.get("stock");
+            let scale = 10_f64.powi(decimal_places.clamp(0, 4) as i32);
+            if price <= 0 || quantity * scale - (quantity * scale).round() > 0.000001 {
+                return Err(format!("La cantidad de {name} no respeta la unidad de medida."));
+            }
+            if stock + 0.0000001 < quantity {
+                return Err(format!("Existencia insuficiente de {name}. Disponible: {stock}."));
+            }
+            let line_total_f = quantity * price as f64;
+            if !line_total_f.is_finite() || line_total_f > i64::MAX as f64 {
+                return Err("El importe de la venta supera el límite permitido.".into());
+            }
+            let line_total = line_total_f.round() as i64;
+            subtotal = subtotal.checked_add(line_total).ok_or("El total de la venta es demasiado grande.")?;
+            lines.push((product_id, name, quantity, price, cost, line_total));
+        }
+        let total = subtotal;
+        if input.paid_amount_cents > total {
+            return Err("El importe recibido no puede superar el total de la venta.".into());
+        }
+        if total <= 0 {
+            return Err("El total de la venta debe ser mayor que cero.".into());
+        }
+
+        let account_type = if input.payment_method == "CASH" { "CASH" } else { "BANK" };
+        let account = sqlx::query("SELECT id FROM financial_accounts WHERE account_type=? AND is_active=1 ORDER BY id LIMIT 1")
+            .bind(account_type).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+            .ok_or_else(|| if account_type == "CASH" { "No hay una Caja activa configurada.".to_string() } else { "No hay una cuenta de Banco activa configurada.".to_string() })?;
+        let account_id: i64 = account.get("id");
+        let sold_at: String = sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%f','now','localtime')")
+            .fetch_one(&mut *conn).await.map_err(|e| e.to_string())?;
+        let sale_number = format!("VTA-LAN-{}", Uuid::new_v4().simple());
+
+        let inserted = sqlx::query(
+            "INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,notes,created_by) \
+             VALUES(?,?,?,0,0,?,'DRAFT',?,?)"
+        ).bind(&sale_number).bind(&sold_at).bind(subtotal).bind(total)
+         .bind(input.reference.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()))
+         .bind(session.user_id).execute(&mut *conn).await.map_err(|e| e.to_string())?;
+        let sale_id = inserted.last_insert_rowid();
+
+        for (product_id, name, quantity, price, _cost, line_total) in &lines {
+            sqlx::query(
+                "INSERT INTO sale_items(sale_id,inventory_item_id,item_name_snapshot,quantity,unit_price_cents,cost_cents,line_discount_cents,line_total_cents) \
+                 VALUES(?,?,?,?,?,0,0,?)"
+            ).bind(sale_id).bind(product_id).bind(name).bind(quantity).bind(price).bind(line_total)
+             .execute(&mut *conn).await.map_err(|e| e.to_string())?;
+        }
+
+        // El trigger de SQLite descuenta existencias y registra Kardex al completar.
+        sqlx::query("UPDATE sales SET status='COMPLETED',updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=?")
+            .bind(sale_id).execute(&mut *conn).await.map_err(|e| e.to_string())?;
+        sqlx::query(
+            "INSERT INTO sale_payments(sale_id,account_id,payment_method,amount_cents,reference_number,paid_at,status,created_by) \
+             VALUES(?,?,?,?,?,?,'POSTED',?)"
+        ).bind(sale_id).bind(account_id).bind(&input.payment_method).bind(input.paid_amount_cents)
+         .bind(input.reference.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()))
+         .bind(&sold_at).bind(session.user_id)
+         .execute(&mut *conn).await.map_err(|e| e.to_string())?;
+
+        sqlx::query("INSERT INTO lan_sale_requests(request_id,seller_id,sale_id) VALUES(?,?,?)")
+            .bind(&request_id).bind(session.user_id).bind(sale_id)
+            .execute(&mut *conn).await.map_err(|e| e.to_string())?;
+
+        Ok(json!({
+            "ok":true,"duplicate":false,"sale_id":sale_id,"sale_number":sale_number,
+            "total_cents":total,"paid_cents":input.paid_amount_cents,
+            "balance_cents":total-input.paid_amount_cents,
+            "seller":{"id":session.user_id,"full_name":session.full_name}
+        }))
+    }.await;
+
+    match result {
+        Ok(value) => {
+            if sqlx::query("COMMIT").execute(&mut *conn).await.is_err() {
+                let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+                HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo confirmar la venta."}))
+            } else {
+                HttpResponse::json("201 Created", value)
+            }
+        }
+        Err(error) => {
+            let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+            HttpResponse::json("422 Unprocessable Entity", json!({"ok":false,"error":error}))
+        }
+    }
+}
 const STATUS_PAGE: &str = r##"<!doctype html>
 <html lang="es">
 <head>
