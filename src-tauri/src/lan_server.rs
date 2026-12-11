@@ -745,17 +745,16 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         }
 
         let account_type = if input.payment_method == "CASH" { "CASH" } else { "BANK" };
-        let account = sqlx::query("SELECT id FROM financial_accounts WHERE account_type=? AND is_active=1 ORDER BY id LIMIT 1")
-            .bind(account_type).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
-            .ok_or_else(|| if account_type == "CASH" { "No hay una Caja activa configurada.".to_string() } else { "No hay una cuenta de Banco activa configurada.".to_string() })?;
+        let account = if account_type == "CASH" {
+            sqlx::query("SELECT a.id FROM financial_accounts a JOIN cash_register_sessions s ON s.account_id=a.id AND s.status='OPEN' WHERE a.account_type='CASH' AND a.is_active=1 ORDER BY a.id LIMIT 1")
+                .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+                .ok_or_else(|| "La caja no está abierta. El administrador debe abrir un turno antes de registrar ventas en efectivo.".to_string())?
+        } else {
+            sqlx::query("SELECT id FROM financial_accounts WHERE account_type='BANK' AND is_active=1 ORDER BY id LIMIT 1")
+                .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+                .ok_or_else(|| "No hay una cuenta de Banco activa configurada.".to_string())?
+        };
         let account_id: i64 = account.get("id");
-        if input.payment_method == "CASH" {
-            let open_shift = sqlx::query("SELECT id FROM cash_register_sessions WHERE account_id=? AND status='OPEN' LIMIT 1")
-                .bind(account_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
-            if open_shift.is_none() {
-                return Err("La caja no está abierta. El administrador debe abrir un turno antes de registrar ventas en efectivo.".into());
-            }
-        }
         let sold_at: String = sqlx::query_scalar("SELECT strftime('%Y-%m-%dT%H:%M:%f','now','localtime')")
             .fetch_one(&mut *conn).await.map_err(|e| e.to_string())?;
         let sale_number = format!("VTA-LAN-{}", Uuid::new_v4().simple());
