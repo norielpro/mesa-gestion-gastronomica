@@ -13,7 +13,8 @@ const routes = {
   resultados: { title: 'Estado de resultados', heading: 'Estado de resultados', description: 'Ingresos, costos, gastos y utilidad del período.', phase: 9, icon: '◷' },
   balance: { title: 'Balance general', heading: 'Balance general', description: 'Activos, pasivos y patrimonio neto.', phase: 10, icon: '▥' },
   reportes: { title: 'Reportes', heading: 'Reportes', description: 'Informes diarios, semanales, mensuales y anuales.', phase: 11, icon: '▧' },
-  configuracion: { title: 'Configuración', heading: 'Configuración', description: 'Administra las preferencias generales y los accesos de vendedores desde un solo lugar.', phase: 5, icon: '⚙' }
+  configuracion: { title: 'Configuración', heading: 'Configuración', description: 'Información y preferencias generales de MenuCraft.', phase: 5, icon: '⚙' },
+  red: { title: 'Wi-Fi y vendedores', heading: 'Wi-Fi y vendedores', description: 'Conecta teléfonos, consulta la dirección de esta computadora y administra los códigos QR.', phase: 5, icon: '📶' }
 };
 const page = document.getElementById('pageContent');
 const crumb = document.getElementById('crumb');
@@ -36,59 +37,51 @@ function dashboardView() {
 }
 function configurationView() {
   return `
-    <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN DEL SISTEMA</div><h1>Configuración</h1><p>Un solo espacio para los ajustes generales, la conexión Wi-Fi y la administración de vendedores.</p></div></div>
-    <div class="settings-tabs" role="tablist" aria-label="Secciones de configuración">
-      <button type="button" class="settings-tab" role="tab" id="tab-general" aria-controls="panel-general" aria-selected="false" data-settings-tab="general">⚙ General</button>
-      <button type="button" class="settings-tab active" role="tab" id="tab-vendedores" aria-controls="panel-vendedores" aria-selected="true" data-settings-tab="vendedores">📶 Vendedores y Wi-Fi</button>
-    </div>
-    <section id="panel-general" class="settings-panel" role="tabpanel" aria-labelledby="tab-general" hidden>
-      <div class="settings-overview-grid">
-        <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.8.3</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
-        <article class="panel"><div class="panel-head"><div><h2>Preferencias contables</h2><div class="panel-sub">Configuración base del sistema.</div></div></div><div class="settings-info-row"><span>Moneda de trabajo</span><strong>CUP · Peso cubano</strong></div><div class="settings-info-row"><span>Base de datos</span><strong>SQLite local</strong></div><p class="panel-sub settings-note">Los datos se conservan en la computadora principal. Mantén copias de seguridad periódicas de la base de datos.</p></article>
-      </div>
+    <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN DEL SISTEMA</div><h1>Configuración general</h1><p>Información del entorno de trabajo y preferencias contables.</p></div></div>
+    <div class="settings-overview-grid">
+      <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.8.4</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
+      <article class="panel"><div class="panel-head"><div><h2>Preferencias contables</h2><div class="panel-sub">Configuración base del sistema.</div></div></div><div class="settings-info-row"><span>Moneda de trabajo</span><strong>CUP · Peso cubano</strong></div><div class="settings-info-row"><span>Base de datos</span><strong>SQLite local</strong></div><p class="panel-sub settings-note">Los datos se conservan en la computadora principal. Mantén copias de seguridad periódicas de la base de datos.</p></article>
+    </div>`;
+}
+function sellerNetworkView() {
+  return `
+    <div class="page-heading"><div><div class="eyebrow">CONEXIÓN DE TELÉFONOS</div><h1>Wi-Fi y vendedores</h1><p>Esta es la pantalla para conectar los teléfonos y mostrar los códigos QR. No tienes que entrar en pestañas.</p></div></div>
+    <section class="panel network-address-panel">
+      <div class="panel-head"><div><h2>1. Dirección de conexión de MenuCraft</h2><div class="panel-sub">Comparte esta dirección con los teléfonos conectados al mismo Wi-Fi.</div></div><span class="phase-tag">RED LOCAL</span></div>
+      <div id="lanServerStatus" class="seller-admin-note network-status">Consultando servidor y dirección IP…</div>
     </section>
-    <section id="panel-vendedores" class="settings-panel" role="tabpanel" aria-labelledby="tab-vendedores">
-      <section class="panel settings-server-panel">
-        <div class="panel-head"><div><h2>Servidor de la red local</h2><div class="panel-sub">La computadora debe permanecer encendida y MenuCraft abierto.</div></div><span class="phase-tag">LAN</span></div>
-        <div id="lanServerStatus" class="seller-admin-note">Consultando servidor…</div>
-      </section>
-      <section class="panel settings-guide-panel"><div class="panel-head"><div><h2>Cómo conectar los teléfonos</h2><div class="panel-sub">Conecta todos los equipos a la misma red Wi-Fi.</div></div></div><ol class="lan-steps"><li>Conecta la computadora y todos los teléfonos a la misma red Wi-Fi del establecimiento.</li><li>Mantén MenuCraft abierto en la computadora principal.</li><li>Comparte el enlace que aparece arriba o el QR individual de cada vendedor.</li><li>Si Windows pregunta por el firewall, permite MenuCraft únicamente en redes privadas.</li></ol><p class="panel-sub">La dirección IP se detecta automáticamente. Si cambia la red o la IP de la computadora, vuelve aquí y comparte el enlace actualizado. Evita redes de invitados o Wi-Fi públicas.</p></section>
-      <div class="dashboard-grid config-grid">
-        <section class="panel">
-          <div class="panel-head"><div><h2>Crear vendedor</h2><div class="panel-sub">Cada persona tendrá su propio usuario y contraseña.</div></div></div>
-          <form id="sellerForm">
-            <label class="field"><span>Nombre completo</span><input name="full_name" required minlength="2" maxlength="80" autocomplete="name"></label>
-            <label class="field"><span>Nombre de usuario</span><input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" autocomplete="off"></label>
-            <label class="field"><span>Contraseña inicial</span><input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
-            <button class="primary-btn" type="submit" id="createSellerButton">＋ Crear acceso</button>
-            <div id="sellerAdminMessage" role="status" class="seller-admin-note"></div>
-          </form>
-        </section>
-        <section class="panel">
-          <div class="panel-head"><div><h2>Vendedores registrados y códigos QR</h2><div class="panel-sub">Cada QR abre el punto de venta con el usuario ya identificado.</div></div><button class="secondary-btn" id="reloadSellers" type="button">↻ Actualizar</button></div>
-          <div id="sellerList" class="seller-list">Cargando vendedores…</div>
-        </section>
-      </div>
-      <section class="panel settings-security-panel"><h2>Seguridad de la red</h2><p class="panel-sub">Usa una Wi-Fi privada protegida con contraseña. No abras el puerto 8765 en el router y permite el acceso solo en redes privadas de Windows. Las sesiones vencen a las 12 horas y se invalidan al desactivar o cambiar la contraseña de un vendedor.</p></section>
+    <section class="panel settings-guide-panel"><div class="panel-head"><div><h2>2. Cómo conectar los teléfonos</h2><div class="panel-sub">La computadora y los teléfonos deben estar conectados a la misma red Wi-Fi.</div></div></div><ol class="lan-steps"><li>Conecta la computadora y los teléfonos al Wi-Fi del establecimiento.</li><li>Mantén MenuCraft abierto en esta computadora.</li><li>Crea el vendedor en esta pantalla y entrega su QR o el enlace que aparece arriba.</li><li>Si Windows pregunta por el firewall, permite MenuCraft en redes privadas.</li></ol><p class="panel-sub">Si cambia el Wi-Fi o la dirección IP, vuelve a esta pantalla para consultar el enlace actualizado. No uses redes de invitados ni Wi-Fi públicas.</p></section>
+    <section class="panel network-create-panel">
+      <div class="panel-head"><div><h2>3. Crear acceso para un vendedor</h2><div class="panel-sub">Cada vendedor tendrá su propio usuario y contraseña.</div></div></div>
+      <form id="sellerForm" class="network-seller-form">
+        <label class="field"><span>Nombre completo</span><input name="full_name" required minlength="2" maxlength="80" autocomplete="name"></label>
+        <label class="field"><span>Nombre de usuario</span><input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" autocomplete="off"></label>
+        <label class="field"><span>Contraseña inicial</span><input name="password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+        <button class="primary-btn" type="submit" id="createSellerButton">＋ Crear vendedor</button>
+        <div id="sellerAdminMessage" role="status" class="seller-admin-note"></div>
+      </form>
     </section>
+    <section class="panel network-qr-panel">
+      <div class="panel-head"><div><h2>4. Vendedores y códigos QR</h2><div class="panel-sub">Cada QR abre el punto de venta con el usuario ya escrito. La contraseña se introduce en el teléfono.</div></div><button class="secondary-btn" id="reloadSellers" type="button">↻ Actualizar lista</button></div>
+      <div id="sellerList" class="seller-list">Cargando vendedores y códigos QR…</div>
+    </section>
+    <section class="panel settings-security-panel"><h2>Seguridad de la red</h2><p class="panel-sub">Usa una Wi-Fi privada protegida con contraseña. No abras el puerto 8765 en el router y permite el acceso solo en redes privadas de Windows. Las sesiones vencen a las 12 horas y se invalidan al desactivar o cambiar la contraseña de un vendedor.</p></section>
     <style>
-      .settings-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border,#e3eae5);margin:0 0 18px;padding-bottom:10px}
-      .settings-tab{appearance:none;border:1px solid var(--border,#dfe7e1);background:var(--surface,#fff);color:var(--text,#34443b);border-radius:10px;padding:11px 16px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
-      .settings-tab.active,.settings-tab[aria-selected="true"]{background:#eaf3ed;border-color:#b8d2c1;color:#24583f}
-      .settings-panel[hidden]{display:none!important}
-      .settings-tabs{position:relative;z-index:1}
-      .settings-panel{display:block;width:100%;min-width:0;clear:both}
-      .settings-panel[hidden]{display:none!important}
-      .settings-overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch;width:100%}
+      .settings-overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%}
       .settings-info-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border,#e3eae5);font-size:13px;flex-wrap:wrap}
       .settings-info-row span{color:#75827a}.settings-info-row strong{text-align:right;overflow-wrap:anywhere}.settings-note{margin-top:14px;line-height:1.6}
-      .settings-server-panel,.settings-guide-panel{margin:0 0 14px;width:100%;min-width:0}.settings-security-panel{margin-top:14px;width:100%;min-width:0}
+      .network-address-panel,.settings-guide-panel,.network-create-panel,.network-qr-panel,.settings-security-panel{width:100%;min-width:0;margin:0 0 15px;overflow:visible}
+      .network-status{font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+      .network-status strong{font-size:15px;color:var(--green)}
       .seller-admin-note{font-size:12px;color:#64736a;line-height:1.6;margin-top:10px;overflow-wrap:anywhere;word-break:break-word}
-      .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}#copySellerPhoneUrl{margin-top:12px}
-      .config-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:14px!important;align-items:stretch;width:100%;min-width:0}
-      .config-grid>.panel{width:100%;min-width:0;max-width:100%;overflow:hidden}
-      .seller-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0}
-      .seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 124px;align-items:start;gap:12px;width:100%;min-width:0;overflow:hidden}
+      .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}
+      #copySellerPhoneUrl{margin-top:12px;min-height:42px}
+      .network-seller-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+      .field{display:grid;gap:6px;margin:12px 0;min-width:0}.field span{font-size:12px;font-weight:650;color:#526259}.field input{width:100%;min-width:0;padding:12px;border:1px solid #dfe7e1;border-radius:10px;font:inherit}
+      .network-seller-form .primary-btn{min-height:42px;justify-content:center;margin-bottom:12px}
+      #sellerAdminMessage{grid-column:1/-1;margin:0 0 8px}
+      .seller-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;min-width:0;margin-top:16px}
+      .seller-row{border:1px solid var(--line,#e3eae5);border-radius:12px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 124px;align-items:start;gap:12px;width:100%;min-width:0}
       .seller-row>div:first-child{min-width:0;overflow-wrap:anywhere;word-break:break-word}
       .seller-qr-wrap{display:grid;justify-items:center;align-content:start;gap:6px;min-width:0}
       .seller-qr{display:block;width:124px;height:124px;max-width:100%;border:1px solid #e3eae5;border-radius:8px}
@@ -97,10 +90,9 @@ function configurationView() {
       .seller-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%;min-width:0}
       .seller-actions button{min-height:40px;border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:9px 12px;font-size:12px;white-space:normal}
       .seller-actions button.danger{color:#9b4038;border-color:#ecd9d6;background:#fffafa}
-      .field{display:grid;gap:6px;margin:12px 0}.field span{font-size:12px;font-weight:650;color:#526259}.field input{width:100%;min-width:0;padding:12px;border:1px solid #dfe7e1;border-radius:10px;font:inherit}
-      #sellerForm{width:100%;min-width:0}#sellerForm .primary-btn{min-height:42px}
-      @media(max-width:520px){.settings-tabs{display:grid;grid-template-columns:1fr 1fr}.settings-tab{width:100%;min-width:0;padding:12px 8px}.seller-row{grid-template-columns:minmax(0,1fr) 104px;padding:10px;gap:9px}.seller-qr{width:104px;height:104px}.seller-actions{grid-column:1/-1}.seller-actions button{flex:1 1 100%}.settings-info-row{display:grid;grid-template-columns:1fr;gap:4px}.settings-info-row strong{text-align:left}}
-      @media(max-width:350px){.seller-row{grid-template-columns:minmax(0,1fr)}.seller-qr-wrap{justify-items:start}.seller-actions{grid-column:auto}}
+      @media(max-width:800px){.network-seller-form{grid-template-columns:minmax(0,1fr)}.network-seller-form .primary-btn{margin-top:8px}.seller-actions button{flex:1 1 100%}}
+      @media(max-width:520px){.seller-row{grid-template-columns:minmax(0,1fr) 104px;padding:10px;gap:9px}.seller-qr{width:104px;height:104px}.settings-info-row{display:grid;grid-template-columns:1fr;gap:4px}.settings-info-row strong{text-align:left}.panel{padding:15px}}
+      @media(max-width:350px){.seller-row{grid-template-columns:minmax(0,1fr)}.seller-qr-wrap{justify-items:start}}
     </style>`;
 }
 async function bindSellerSettings() {
@@ -171,19 +163,8 @@ function render() {
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
   crumb.textContent = item.title;
-  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : moduleView(key, item));
-  if (key === 'configuracion') {
-    page.querySelectorAll('[data-settings-tab]').forEach(tab => tab.addEventListener('click', () => {
-      const selected = tab.dataset.settingsTab;
-      page.querySelectorAll('[data-settings-tab]').forEach(button => {
-        const active = button.dataset.settingsTab === selected;
-        button.classList.toggle('active', active);
-        button.setAttribute('aria-selected', String(active));
-      });
-      page.querySelectorAll('.settings-panel').forEach(panel => { panel.hidden = panel.id !== 'panel-' + selected; });
-    }));
-    bindSellerSettings();
-  }
+  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : moduleView(key, item)));
+  if (key === 'red') bindSellerSettings();
   document.querySelectorAll('.nav-link[data-route]').forEach(link => link.classList.toggle('active', link.dataset.route === key));
   sidebar.classList.remove('open');
 }
