@@ -1,6 +1,6 @@
 mod lan_server;
 
-use std::sync::{Arc, RwLock};
+use std::{fs, sync::{Arc, RwLock}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
 use tauri::Manager;
 use tauri_plugin_sql::{DbInstances, DbPool, Migration, MigrationKind};
 
@@ -69,6 +69,8 @@ pub fn run() {
             };
             drop(guard);
 
+            schedule_database_backups(app.handle().clone(), pool.clone());
+
             let lan_state = lan_server::LanAppState::new(pool);
             let info = lan_server::start(lan_state.clone());
             app.manage(info);
@@ -90,6 +92,54 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Contabilidad MenuCraft");
+}
+
+// Copia diaria consistente de SQLite. Se conserva un máximo de 30 respaldos.
+fn schedule_database_backups(app: tauri::AppHandle, pool: sqlx::SqlitePool) {
+    let _ = thread::Builder::new()
+        .name("menucraft-database-backup".to_string())
+        .spawn(move || {
+            // Evita competir con la inicialización de la base de datos al arrancar.
+            thread::sleep(Duration::from_secs(60));
+            loop {
+                let result = tauri::async_runtime::block_on(async {
+                    let app_dir = app.path().app_data_dir()
+                        .map_err(|e| format!("No se pudo localizar la carpeta de datos: {e}"))?;
+                    let backup_dir = app_dir.join("Backups");
+                    fs::create_dir_all(&backup_dir)
+                        .map_err(|e| format!("No se pudo crear la carpeta de respaldos: {e}"))?;
+                    let stamp = SystemTime::now().duration_since(UNIX_EPOCH)
+                        .unwrap_or_default().as_secs();
+                    let target = backup_dir.join(format!("mesa-{stamp}.sqlite"));
+                    sqlx::query("VACUUM INTO ?")
+                        .bind(target.to_string_lossy().to_string())
+                        .execute(&pool).await
+                        .map_err(|e| format!("No se pudo crear la copia SQLite: {e}"))?;
+                    let size = fs::metadata(&target)
+                        .map_err(|e| format!("No se pudo verificar la copia: {e}"))?.len();
+                    if size == 0 {
+                        let _ = fs::remove_file(&target);
+                        return Err("El respaldo generado está vacío.".to_string());
+                    }
+                    let mut files: Vec<_> = fs::read_dir(&backup_dir)
+                        .map_err(|e| format!("No se pudieron listar los respaldos: {e}"))?
+                        .filter_map(Result::ok)
+                        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "sqlite"))
+                        .collect();
+                    files.sort_by_key(|entry| entry.metadata().and_then(|m| m.modified()).ok());
+                    while files.len() > 30 {
+                        let oldest = files.remove(0);
+                        let _ = fs::remove_file(oldest.path());
+                    }
+                    Ok::<String, String>(format!("Copia automática creada: {} ({} bytes)", target.display(), size))
+                });
+                match result {
+                    Ok(message) => println!("MenuCraft: {message}"),
+                    Err(error) => eprintln!("MenuCraft: respaldo automático: {error}"),
+                }
+                thread::sleep(Duration::from_secs(24 * 60 * 60));
+            }
+        });
 }
 
 #[tauri::command]
