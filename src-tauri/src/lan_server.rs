@@ -669,7 +669,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             sqlx::query(
                 "INSERT INTO sale_items(sale_id,inventory_item_id,item_name_snapshot,quantity,unit_price_cents,cost_cents,line_discount_cents,line_total_cents) \
                  VALUES(?,?,?,?,?,0,0,?)"
-            ).bind(sale_id).bind(product_id).bind(name).bind(quantity).bind(price).bind(line_total)
+            ).bind(sale_id).bind(*product_id).bind(name.as_str()).bind(*quantity).bind(*price).bind(*line_total)
              .execute(&mut *conn).await.map_err(|e| e.to_string())?;
         }
 
@@ -681,11 +681,11 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
              VALUES(?,?,?,?,?,?,'POSTED',?)"
         ).bind(sale_id).bind(account_id).bind(input.payment_method.as_str()).bind(input.paid_amount_cents)
          .bind(input.reference.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()))
-         .bind(&sold_at).bind(session.user_id)
+         .bind(sold_at.as_str()).bind(session.user_id)
          .execute(&mut *conn).await.map_err(|e| e.to_string())?;
 
         sqlx::query("INSERT INTO lan_sale_requests(request_id,seller_id,sale_id) VALUES(?,?,?)")
-            .bind(&request_id).bind(session.user_id).bind(sale_id)
+            .bind(request_id.as_str()).bind(session.user_id).bind(sale_id)
             .execute(&mut *conn).await.map_err(|e| e.to_string())?;
 
         Ok(json!({
