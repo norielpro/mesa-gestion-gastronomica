@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { initializeDatabase } from './src/database.js';
+import QRCode from 'qrcode';
 
 const routes = {
   dashboard: { title: 'Resumen', eyebrow: 'VISTA GENERAL', heading: 'Resumen general', description: 'Una visión clara del movimiento de tu negocio.', phase: 1 },
@@ -61,7 +62,7 @@ function configurationView() {
     <style>
       .seller-admin-note{font-size:12px;color:#64736a;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
       .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}#copySellerPhoneUrl{margin-top:10px}
-      .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;gap:8px}
+      .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}.seller-qr-wrap{display:grid;justify-items:center;gap:5px}.seller-qr{display:block;width:156px;height:156px;max-width:100%;border:1px solid #e3eae5;border-radius:8px}.seller-qr-wrap small{font-size:10px;color:#7b8981;text-align:center;max-width:160px}@media(max-width:480px){.seller-row{grid-template-columns:1fr}.seller-qr-wrap{justify-items:start}}
       .seller-row strong{font-size:13px}.seller-row small{font-size:11px;color:#7b8981}.seller-actions{display:flex;gap:7px;flex-wrap:wrap}
       .seller-actions button{border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:8px 10px;font-size:11px}
       .seller-actions button.danger{color:#9b4038;border-color:#ecd9d6;background:#fffafa}
@@ -90,7 +91,14 @@ async function bindSellerSettings() {
       catch (_) { window.prompt('Copia este enlace y envíalo a los vendedores:', phoneUrl); }
     });
     const sellers = await invoke('list_lan_sellers');
-    list.innerHTML = sellers.length ? sellers.map(user => '<article class="seller-row"><div><strong>' + escape(user.full_name) + '</strong> ' + (user.is_active ? '<span class="phase-tag">Activo</span>' : '<span class="phase-tag">Inactivo</span>') + '<br><small>@' + escape(user.username) + ' · Último acceso: ' + escape(user.last_login_at || 'Nunca') + '</small></div><div class="seller-actions"><button type="button" data-reset="' + user.id + '">Cambiar contraseña</button><button type="button" class="' + (user.is_active ? 'danger' : '') + '" data-toggle="' + user.id + '" data-active="' + user.is_active + '">' + (user.is_active ? 'Desactivar' : 'Activar') + '</button></div></article>').join('') : '<div class="seller-admin-note">Todavía no has creado vendedores.</div>';
+    list.innerHTML = sellers.length ? sellers.map(user => '<article class="seller-row"><div><strong>' + escape(user.full_name) + '</strong> ' + (user.is_active ? '<span class="phase-tag">Activo</span>' : '<span class="phase-tag">Inactivo</span>') + '<br><small>@' + escape(user.username) + ' · Último acceso: ' + escape(user.last_login_at || 'Nunca') + '</small></div><div class="seller-qr-wrap"><canvas class="seller-qr" data-username="' + escape(user.username) + '" aria-label="Código QR de acceso para ' + escape(user.full_name) + '"></canvas><small>Escanea para abrir el punto de venta</small></div><div class="seller-actions"><button type="button" data-reset="' + user.id + '">Cambiar contraseña</button><button type="button" class="' + (user.is_active ? 'danger' : '') + '" data-toggle="' + user.id + '" data-active="' + user.is_active + '">' + (user.is_active ? 'Desactivar' : 'Activar') + '</button></div></article>').join('') : '<div class="seller-admin-note">Todavía no has creado vendedores.</div>';
+    list.querySelectorAll('canvas[data-username]').forEach(canvas => {
+      const username = canvas.dataset.username;
+      const target = new URL('/vendedor', info.url);
+      target.searchParams.set('usuario', username);
+      QRCode.toCanvas(canvas, target.toString(), { width: 156, margin: 2, errorCorrectionLevel: 'M', color: { dark: '#172b25', light: '#ffffff' } })
+        .catch(error => { canvas.insertAdjacentText('afterend', 'No se pudo generar el QR: ' + error.message); });
+    });
   }
   document.getElementById('sellerForm').addEventListener('submit', async event => {
     event.preventDefault();
