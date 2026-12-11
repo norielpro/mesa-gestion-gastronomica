@@ -1,4 +1,4 @@
-import { initializeDatabase } from './database.js';
+import { initializeDatabase, refreshLanCatalog } from './database.js';
 export const money=c=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'CUP',minimumFractionDigits:2}).format((Number(c)||0)/100);
 const cents=v=>Math.round((Number(v)||0)*100);
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());};
@@ -20,6 +20,7 @@ export async function saveSale({items,discount,paymentMethod,paidAmount,referenc
  for(const i of lines)await x.execute("INSERT INTO sale_items(sale_id,inventory_item_id,item_name_snapshot,quantity,unit_price_cents,cost_cents,line_discount_cents,line_total_cents) VALUES($1,$2,$3,$4,$5,0,0,$6)",[id,i.inventoryItemId,i.name,i.qty,i.price,Math.round(i.qty*i.price)]);
  await x.execute("UPDATE sales SET status='COMPLETED' WHERE id=$1",[id]);
  await x.execute("INSERT INTO sale_payments(sale_id,account_id,payment_method,amount_cents,reference_number,paid_at,status) VALUES($1,$2,$3,$4,$5,$6,'POSTED')",[id,accounts[0].id,paymentMethod,paid,reference?.trim()||null,now]);
+ await refreshLanCatalog(x).catch(()=>{});
  return{id,number,total,paid,balance:total-paid};
  }catch(e){if(id)try{await x.execute("UPDATE sales SET status='CANCELLED' WHERE id=$1 AND status IN ('DRAFT','COMPLETED')",[id]);}catch{}throw e;}
 }
