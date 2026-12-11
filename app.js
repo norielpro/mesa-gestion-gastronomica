@@ -36,13 +36,13 @@ function dashboardView() {
 }
 function configurationView() {
   return `
-    <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN LOCAL</div><h1>Configuración</h1><p>Administra el acceso de los vendedores que trabajan desde los teléfonos del establecimiento.</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN LOCAL</div><h1>Vendedores y conexión Wi-Fi</h1><p>Consulta la IP, comparte el acceso y administra los vendedores desde esta pantalla.</p></div></div>
     <section class="panel" style="margin-bottom:18px">
       <div class="panel-head"><div><h2>Servidor de la red local</h2><div class="panel-sub">La computadora debe permanecer encendida y MenuCraft abierto.</div></div><span class="phase-tag">LAN</span></div>
       <div id="lanServerStatus" class="seller-admin-note">Consultando servidor…</div>
     </section>
     <section class="panel" style="margin-bottom:18px"><div class="panel-head"><div><h2>Cómo conectar los teléfonos</h2><div class="panel-sub">No tienes que escribir una dirección IP ni configurar un router dentro de MenuCraft.</div></div></div><ol class="lan-steps"><li>Conecta la computadora y todos los teléfonos a la misma red Wi-Fi del establecimiento.</li><li>Mantén MenuCraft abierto en la computadora principal.</li><li>Comparte el enlace que aparece arriba con cada vendedor. Debe abrirlo en el navegador del teléfono.</li><li>Si Windows pregunta por el firewall, permite MenuCraft únicamente en redes privadas.</li></ol><p class="panel-sub">La dirección se detecta automáticamente. Si cambia la red Wi-Fi o la IP de la computadora, vuelve a esta pantalla y comparte el enlace actualizado. No uses redes de invitados ni Wi-Fi públicas.</p></section>
-    <div class="dashboard-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+    <div class="dashboard-grid config-grid">
       <section class="panel">
         <div class="panel-head"><div><h2>Crear vendedor</h2><div class="panel-sub">Cada persona tendrá su propio usuario y contraseña.</div></div></div>
         <form id="sellerForm">
@@ -62,12 +62,12 @@ function configurationView() {
     <style>
       .seller-admin-note{font-size:12px;color:#64736a;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
       .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}#copySellerPhoneUrl{margin-top:10px}
-      .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}.seller-qr-wrap{display:grid;justify-items:center;gap:5px}.seller-qr{display:block;width:156px;height:156px;max-width:100%;border:1px solid #e3eae5;border-radius:8px}.seller-qr-wrap small{font-size:10px;color:#7b8981;text-align:center;max-width:160px}@media(max-width:480px){.seller-row{grid-template-columns:1fr}.seller-qr-wrap{justify-items:start}}
+      .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 156px auto;align-items:center;gap:12px;min-width:0}.seller-row>div:first-child{min-width:0;overflow-wrap:anywhere}.seller-qr-wrap{display:grid;justify-items:center;gap:5px}.seller-qr{display:block;width:156px;height:156px;max-width:100%;border:1px solid #e3eae5;border-radius:8px}.seller-qr-wrap small{font-size:10px;color:#7b8981;text-align:center;max-width:160px}.config-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.config-grid>.panel{min-width:0}.config-grid .seller-actions{grid-column:1/-1}@media(max-width:900px){.config-grid{grid-template-columns:1fr}.seller-row{grid-template-columns:minmax(0,1fr) 140px}.seller-qr{width:140px;height:140px}.seller-actions{grid-column:1/-1}}@media(max-width:520px){.seller-row{grid-template-columns:1fr}.seller-qr-wrap{justify-items:start}.seller-actions{grid-column:auto}}
       .seller-row strong{font-size:13px}.seller-row small{font-size:11px;color:#7b8981}.seller-actions{display:flex;gap:7px;flex-wrap:wrap}
       .seller-actions button{border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:8px 10px;font-size:11px}
       .seller-actions button.danger{color:#9b4038;border-color:#ecd9d6;background:#fffafa}
       .field{display:grid;gap:6px;margin:12px 0}.field span{font-size:12px;font-weight:650;color:#526259}.field input{width:100%;padding:12px;border:1px solid #dfe7e1;border-radius:10px;font:inherit}
-      @media(max-width:720px){.dashboard-grid[style]{grid-template-columns:1fr!important}}
+      @media(max-width:720px){.config-grid{grid-template-columns:1fr}}
     </style>`;
 }
 async function bindSellerSettings() {
