@@ -48,16 +48,20 @@ pub fn run() {
             // Reutiliza el mismo pool SQLite que administra tauri-plugin-sql.
             // No se crea una segunda base ni se adivina la ruta del archivo.
             let instances = app.state::<DbInstances>();
-            let pool = tauri::async_runtime::block_on(async {
-                let guard = instances.0.read().await;
-                match guard.get("sqlite:mesa.db") {
-                    Some(DbPool::Sqlite(pool)) => Ok(pool.clone()),
-                    _ => Err(std::io::Error::new(
-                        std::io::ErrorKind::NotFound,
-                        "No se encontró el pool SQLite principal de MenuCraft.",
-                    )),
-                }
+            let guard = instances.0.try_read().map_err(|_| {
+                std::io::Error::new(
+                    std::io::ErrorKind::WouldBlock,
+                    "El pool SQLite principal todavía se está inicializando.",
+                )
             })?;
+            let pool = match guard.get("sqlite:mesa.db") {
+                Some(DbPool::Sqlite(pool)) => pool.clone(),
+                _ => return Err(Box::new(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "No se encontró el pool SQLite principal de MenuCraft.",
+                ))),
+            };
+            drop(guard);
 
             let lan_state = lan_server::LanAppState::new(pool);
             let info = lan_server::start(lan_state.clone());
