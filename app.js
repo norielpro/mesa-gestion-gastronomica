@@ -12,7 +12,7 @@ const routes = {
   resultados: { title: 'Estado de resultados', heading: 'Estado de resultados', description: 'Ingresos, costos, gastos y utilidad del período.', phase: 9, icon: '◷' },
   balance: { title: 'Balance general', heading: 'Balance general', description: 'Activos, pasivos y patrimonio neto.', phase: 10, icon: '▥' },
   reportes: { title: 'Reportes', heading: 'Reportes', description: 'Informes diarios, semanales, mensuales y anuales.', phase: 11, icon: '▧' },
-  configuracion: { title: 'Configuración', heading: 'Configuración', description: 'Preferencias generales y opciones del sistema.', phase: 12, icon: '⚙' }
+  configuracion: { title: 'Vendedores y Wi-Fi', heading: 'Vendedores y conexión Wi-Fi', description: 'Configura los accesos de cada vendedor y conecta sus teléfonos a la computadora principal.', phase: 5, icon: '📶' }
 };
 const page = document.getElementById('pageContent');
 const crumb = document.getElementById('crumb');
@@ -40,6 +40,7 @@ function configurationView() {
       <div class="panel-head"><div><h2>Servidor de la red local</h2><div class="panel-sub">La computadora debe permanecer encendida y MenuCraft abierto.</div></div><span class="phase-tag">LAN</span></div>
       <div id="lanServerStatus" class="seller-admin-note">Consultando servidor…</div>
     </section>
+    <section class="panel" style="margin-bottom:18px"><div class="panel-head"><div><h2>Cómo conectar los teléfonos</h2><div class="panel-sub">No tienes que escribir una dirección IP ni configurar un router dentro de MenuCraft.</div></div></div><ol class="lan-steps"><li>Conecta la computadora y todos los teléfonos a la misma red Wi-Fi del establecimiento.</li><li>Mantén MenuCraft abierto en la computadora principal.</li><li>Comparte el enlace que aparece arriba con cada vendedor. Debe abrirlo en el navegador del teléfono.</li><li>Si Windows pregunta por el firewall, permite MenuCraft únicamente en redes privadas.</li></ol><p class="panel-sub">La dirección se detecta automáticamente. Si cambia la red Wi-Fi o la IP de la computadora, vuelve a esta pantalla y comparte el enlace actualizado. No uses redes de invitados ni Wi-Fi públicas.</p></section>
     <div class="dashboard-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
       <section class="panel">
         <div class="panel-head"><div><h2>Crear vendedor</h2><div class="panel-sub">Cada persona tendrá su propio usuario y contraseña.</div></div></div>
@@ -59,6 +60,7 @@ function configurationView() {
     <section class="panel" style="margin-top:18px"><h2>Seguridad de la red</h2><p class="panel-sub">Usa una Wi-Fi privada protegida con contraseña. No conectes esta función a una red pública o de invitados, no abras el puerto 8765 en el router y permite el acceso solo en redes privadas de Windows. Las sesiones vencen a las 12 horas y se invalidan al desactivar o cambiar la contraseña de un vendedor.</p></section>
     <style>
       .seller-admin-note{font-size:12px;color:#64736a;line-height:1.55;margin-top:10px;overflow-wrap:anywhere}
+      .lan-steps{padding-left:22px;color:var(--text,#34443b);font-size:13px;line-height:1.8}.lan-steps li{padding-left:4px;margin:5px 0}#copySellerPhoneUrl{margin-top:10px}
       .seller-list{display:grid;gap:10px}.seller-row{border:1px solid var(--border,#e3eae5);border-radius:12px;padding:12px;display:grid;gap:8px}
       .seller-row strong{font-size:13px}.seller-row small{font-size:11px;color:#7b8981}.seller-actions{display:flex;gap:7px;flex-wrap:wrap}
       .seller-actions button{border:1px solid #dce6df;background:#f7faf8;color:#315c48;border-radius:8px;padding:8px 10px;font-size:11px}
@@ -79,8 +81,14 @@ async function bindSellerSettings() {
   async function refresh() {
     const info = await invoke('get_lan_server_info');
     status.innerHTML = info.running
-      ? '<strong>' + escape(info.message) + '</strong><br>Dirección para los teléfonos: <strong>' + escape(info.url || 'No disponible') + '/vendedor</strong><br>Comparte esta dirección solo con los vendedores autorizados.'
-      : escape(info.message || 'El servidor LAN no está disponible.');
+      ? '<strong>' + escape(info.message) + '</strong><br><span>IP de esta computadora: </span><strong>' + escape(info.host) + '</strong><br><span>Enlace para los teléfonos: </span><strong id="sellerPhoneUrl">' + escape(info.url || 'No disponible') + '/vendedor</strong><br><button class="secondary-btn" type="button" id="copySellerPhoneUrl">Copiar enlace para vendedores</button><div class="seller-admin-note">El servidor escucha en el puerto ' + escape(info.port) + '. Todos los equipos deben estar en la misma Wi-Fi.</div>'
+      : '<strong>' + escape(info.message || 'El servidor LAN no está disponible.') + '</strong><br><span>Comprueba que la computadora esté conectada al Wi-Fi del local y reinicia MenuCraft.</span>';
+    const copyButton = document.getElementById('copySellerPhoneUrl');
+    if (copyButton) copyButton.addEventListener('click', async () => {
+      const phoneUrl = (info.url || '') + '/vendedor';
+      try { await navigator.clipboard.writeText(phoneUrl); copyButton.textContent = 'Enlace copiado'; }
+      catch (_) { window.prompt('Copia este enlace y envíalo a los vendedores:', phoneUrl); }
+    });
     const sellers = await invoke('list_lan_sellers');
     list.innerHTML = sellers.length ? sellers.map(user => '<article class="seller-row"><div><strong>' + escape(user.full_name) + '</strong> ' + (user.is_active ? '<span class="phase-tag">Activo</span>' : '<span class="phase-tag">Inactivo</span>') + '<br><small>@' + escape(user.username) + ' · Último acceso: ' + escape(user.last_login_at || 'Nunca') + '</small></div><div class="seller-actions"><button type="button" data-reset="' + user.id + '">Cambiar contraseña</button><button type="button" class="' + (user.is_active ? 'danger' : '') + '" data-toggle="' + user.id + '" data-active="' + user.is_active + '">' + (user.is_active ? 'Desactivar' : 'Activar') + '</button></div></article>').join('') : '<div class="seller-admin-note">Todavía no has creado vendedores.</div>';
   }
