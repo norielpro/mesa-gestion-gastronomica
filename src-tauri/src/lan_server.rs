@@ -1,9 +1,13 @@
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::thread;
+use std::sync::{Arc, RwLock};
+use serde_json::Value;
 use std::time::Duration;
 
 const PORT: u16 = 8765;
+
+pub struct LanCatalogState(pub Arc<RwLock<Vec<Value>>>);
 
 #[derive(Clone)]
 pub struct LanServerInfo {
@@ -17,7 +21,7 @@ pub struct LanServerInfo {
 
 /// Starts a small HTTP server for the local establishment network.
 /// This first stage deliberately exposes only a status page and health check.
-pub fn start() -> LanServerInfo {
+pub fn start(catalog: Arc<RwLock<Vec<Value>>>) -> LanServerInfo {
     let host = detect_lan_ipv4().unwrap_or_else(|| "127.0.0.1".to_string());
     let network_available = host != "127.0.0.1";
 
@@ -32,7 +36,7 @@ pub fn start() -> LanServerInfo {
                                 // Una conexión lenta de un teléfono no debe bloquear a los demás.
                                 let _ = thread::Builder::new()
                                     .name("menucraft-lan-client".to_string())
-                                    .spawn(move || handle_connection(stream));
+                                    .spawn({ let catalog = catalog.clone(); move || handle_connection(stream, catalog) });
                             },
                             Err(error) => eprintln!("MenuCraft LAN: error de conexión: {error}"),
                         }
@@ -76,7 +80,7 @@ fn detect_lan_ipv4() -> Option<String> {
     }
 }
 
-fn handle_connection(mut stream: TcpStream) {
+fn handle_connection(mut stream: TcpStream, catalog: Arc<RwLock<Vec<Value>>>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
     let mut buffer = [0_u8; 4096];
     let size = match stream.read(&mut buffer) {
@@ -88,7 +92,7 @@ fn handle_connection(mut stream: TcpStream) {
     let request_line = request.lines().next().unwrap_or_default();
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or_default();
-    let path = parts.next().unwrap_or("/");
+    let path = parts.next().unwrap_or("/").split('?').next().unwrap_or("/");
 
     match (method, path) {
         ("GET", "/") => respond(
@@ -103,6 +107,16 @@ fn handle_connection(mut stream: TcpStream) {
             "text/html; charset=utf-8",
             SELLER_PAGE.as_bytes(),
         ),
+        ("GET", "/api/catalog") => {
+            let snapshot = catalog.read().map(|items| items.clone()).unwrap_or_default();
+            let body = serde_json::to_vec(&snapshot).unwrap_or_else(|_| b"[]".to_vec());
+            respond(
+                &mut stream,
+                "200 OK",
+                "application/json; charset=utf-8",
+                &body,
+            );
+        }
         ("GET", "/api/health") => {
             let body = format!(
                 "{{\"ok\":true,\"service\":\"Contabilidad MenuCraft LAN\",\"version\":\"0.7.2\",\"message\":\"Servidor local activo\"}}"
