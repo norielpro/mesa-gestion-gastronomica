@@ -28,7 +28,12 @@ pub fn start() -> LanServerInfo {
                 .spawn(move || {
                     for incoming in listener.incoming() {
                         match incoming {
-                            Ok(stream) => handle_connection(stream),
+                            Ok(stream) => {
+                                // Una conexión lenta de un teléfono no debe bloquear a los demás.
+                                let _ = thread::Builder::new()
+                                    .name("menucraft-lan-client".to_string())
+                                    .spawn(move || handle_connection(stream));
+                            },
                             Err(error) => eprintln!("MenuCraft LAN: error de conexión: {error}"),
                         }
                     }
@@ -92,6 +97,12 @@ fn handle_connection(mut stream: TcpStream) {
             "text/html; charset=utf-8",
             STATUS_PAGE.as_bytes(),
         ),
+        ("GET", "/vendedor") => respond(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            SELLER_PAGE.as_bytes(),
+        ),
         ("GET", "/api/health") => {
             let body = format!(
                 "{{\"ok\":true,\"service\":\"Contabilidad MenuCraft LAN\",\"version\":\"0.7.2\",\"message\":\"Servidor local activo\"}}"
@@ -137,5 +148,35 @@ const STATUS_PAGE: &str = r##"<!doctype html>
     .dot{width:8px;height:8px;border-radius:50%;background:#319b56}small{display:block;margin-top:22px;color:#8a968f}
   </style>
 </head>
-<body><main><div class="mark">✓</div><h1>Contabilidad MenuCraft</h1><p>La computadora está preparada para comunicarse con los teléfonos de este establecimiento.</p><div class="status"><span class="dot"></span> Servidor local activo</div><small>Etapa 1 · Conexión por red local</small></main></body>
+<body><main><div class="mark">✓</div><h1>Contabilidad MenuCraft</h1><p>La computadora está preparada para comunicarse con los teléfonos de este establecimiento.</p><div class="status"><span class="dot"></span> Servidor local activo</div><a class="link" href="/vendedor">Abrir acceso de vendedor ↗</a><small>Etapa 2 · Acceso desde el teléfono por Wi-Fi</small></main></body>
+</html>"##;
+
+
+const SELLER_PAGE: &str = r##"<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#172b25">
+  <title>Acceso de vendedor · MenuCraft</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f3f6f3;color:#172b25;font:16px system-ui,sans-serif;padding:24px;display:grid;place-items:center}
+    main{width:min(100%,440px);background:#fff;border:1px solid #e4ebe6;border-radius:22px;padding:26px;box-shadow:0 14px 42px #172b2512}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}.mark{width:40px;height:40px;border-radius:13px;background:#e3eee7;display:grid;place-items:center;color:#23664f;font-size:21px}
+    h1{font-size:25px;line-height:1.15;margin:28px 0 9px;letter-spacing:-.7px}p{color:#65736b;line-height:1.55;font-size:14px;margin:0}
+    .connected{display:flex;align-items:center;gap:9px;margin:22px 0;padding:13px;border-radius:12px;background:#edf6ef;color:#28633d;font-size:13px;font-weight:700}
+    .dot{width:9px;height:9px;border-radius:50%;background:#329b57}.notice{padding:15px;border:1px solid #e8ece9;border-radius:12px;background:#fafcfb;color:#65736b;font-size:13px;line-height:1.55}
+    a{display:block;text-align:center;margin-top:20px;color:#276b53;text-decoration:none;font-size:13px;font-weight:700;padding:13px;border-radius:10px;background:#e9f3ed}
+    small{display:block;text-align:center;color:#96a199;font-size:11px;margin-top:20px}
+  </style>
+</head>
+<body><main>
+  <div class="brand"><span class="mark">M.</span><span>MenuCraft <span style="font-weight:500;color:#8a968f">/ Vendedor</span></span></div>
+  <h1>Tu punto de venta, en el teléfono.</h1>
+  <p>Este teléfono está conectado con la computadora principal del establecimiento mediante la red Wi-Fi local.</p>
+  <div class="connected"><span class="dot"></span> Conexión con la computadora establecida</div>
+  <div class="notice"><b>Acceso preparado.</b><br>La pantalla para registrar ventas y seleccionar productos se habilitará en la siguiente etapa. Por ahora no se registran operaciones desde este teléfono.</div>
+  <a href="/">Volver al estado del servidor</a>
+  <small>Contabilidad MenuCraft · Red local del establecimiento</small>
+</main></body>
 </html>"##;
