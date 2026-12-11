@@ -25,3 +25,4 @@ async function refresh(){
 }
 window.addEventListener('hashchange',refresh);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',refresh);else refresh();
+setInterval(refresh,15000);
