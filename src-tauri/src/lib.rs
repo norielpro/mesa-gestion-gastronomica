@@ -42,6 +42,12 @@ pub fn run() {
             sql: include_str!("../migrations/005_cash_register.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "fotografías comprimidas de productos en SQLite",
+            sql: include_str!("../migrations/006_product_images.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
