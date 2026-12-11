@@ -75,7 +75,8 @@ pub fn run() {
             set_lan_catalog,
             create_lan_seller,
             list_lan_sellers,
-            set_lan_seller_active
+            set_lan_seller_active,
+            set_lan_seller_password
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Contabilidad MenuCraft");
@@ -133,4 +134,13 @@ async fn set_lan_seller_active(
     state: tauri::State<'_, lan_server::LanAppState>,
 ) -> Result<(), String> {
     lan_server::set_seller_active(&state, user_id, active).await
+}
+
+#[tauri::command]
+async fn set_lan_seller_password(
+    user_id: i64,
+    password: String,
+    state: tauri::State<'_, lan_server::LanAppState>,
+) -> Result<(), String> {
+    lan_server::set_seller_password(&state, user_id, password).await
 }
