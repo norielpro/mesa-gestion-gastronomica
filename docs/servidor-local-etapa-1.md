@@ -42,3 +42,19 @@ Implementar la pantalla de venta móvil con catálogo y carrito, seguida de aute
 La ruta `/vendedor` ahora muestra la estructura móvil de punto de venta: búsqueda, filtros visuales, área de productos y resumen del pedido en CUP. La interfaz es adaptable a teléfonos y pantallas mayores.
 
 **Límite de esta entrega:** el catálogo real aún no se consulta desde SQLite y el botón de confirmar está deshabilitado. No se pueden crear ventas desde el teléfono en esta etapa. La siguiente tarea es conectar de forma segura los productos activos y sus precios desde la base de datos del equipo principal; después se implementarán sesión de vendedor y registro transaccional de ventas.
+
+
+## Etapa 4: catálogo real sincronizado por LAN
+
+La aplicación de escritorio consulta SQLite y publica en memoria, mediante un comando Tauri, únicamente los campos comerciales necesarios para el punto de venta:
+- Identificador del producto.
+- Nombre.
+- Categoría.
+- Unidad de medida.
+- Precio de venta en centavos de CUP.
+
+El endpoint `GET /api/catalog` entrega esa lista a los teléfonos. La pantalla `/vendedor` carga los productos, permite buscar y filtrar por categoría, añadirlos al carrito y cambiar cantidades. El total se calcula en el teléfono.
+
+La lista se sincroniza al iniciar la base de datos, después de cambios de inventario y ventas en la computadora, y periódicamente cada 15 segundos. No se publican costos, movimientos contables ni cantidades exactas de existencias. Solo aparecen artículos activos con precio positivo y existencia mayor que cero.
+
+**Límite de seguridad:** el carrito es temporal en el teléfono y todavía no guarda ventas ni cobros. El endpoint de catálogo es de solo lectura. La autenticación de vendedores, validación final de precios/stock en el servidor y escritura transaccional se implementarán antes de habilitar confirmaciones.
