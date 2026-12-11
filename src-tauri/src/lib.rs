@@ -2,6 +2,7 @@ mod lan_server;
 
 use tauri::Manager;
 use tauri_plugin_sql::{Migration, MigrationKind};
+use std::sync::{Arc, RwLock};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -38,13 +39,15 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            // El servidor LAN solo publica una página de estado y un endpoint
-            // de salud en esta etapa. No expone SQLite ni datos del negocio.
-            let info = lan_server::start();
+            // El servidor LAN publica únicamente un catálogo comercial reducido.
+            // SQLite permanece en la computadora y nunca se expone por la red.
+            let catalog = Arc::new(RwLock::new(Vec::<serde_json::Value>::new()));
+            let info = lan_server::start(catalog.clone());
             app.manage(info);
+            app.manage(lan_server::LanCatalogState(catalog));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_lan_server_info])
+        .invoke_handler(tauri::generate_handler![get_lan_server_info, set_lan_catalog])
         .run(tauri::generate_context!())
         .expect("error al iniciar Contabilidad MenuCraft");
 }
@@ -61,4 +64,18 @@ fn get_lan_server_info(
         "network_available": state.network_available,
         "message": state.message
     })
+}
+
+#[tauri::command]
+fn set_lan_catalog(
+    items: Vec<serde_json::Value>,
+    state: tauri::State<'_, lan_server::LanCatalogState>,
+) -> Result<usize, String> {
+    if items.len() > 5000 {
+        return Err("El catálogo supera el límite permitido.".to_string());
+    }
+    let count = items.len();
+    let mut catalog = state.0.write().map_err(|_| "No se pudo actualizar el catálogo local.".to_string())?;
+    *catalog = items;
+    Ok(count)
 }
