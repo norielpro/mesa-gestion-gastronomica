@@ -25,6 +25,7 @@ pub struct LanCatalogState(pub Arc<RwLock<Vec<Value>>>);
 pub struct LanAppState {
     pub(crate) pool: SqlitePool,
     sessions: Arc<Mutex<HashMap<String, SellerSession>>>,
+    login_attempts: Arc<Mutex<HashMap<String, Vec<Instant>>>>,
 }
 
 #[derive(Clone)]
@@ -59,6 +60,7 @@ impl LanAppState {
         Self {
             pool,
             sessions: Arc::new(Mutex::new(HashMap::new())),
+            login_attempts: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
@@ -236,7 +238,8 @@ fn detect_lan_ipv4() -> Option<String> {
 
 fn handle_connection(mut stream: TcpStream, state: LanAppState) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let request = match read_http_request(&mut stream) {
+    let remote_addr = stream.peer_addr().map(|addr| addr.ip().to_string()).unwrap_or_else(|_| "desconocido".to_string());
+    let mut request = match read_http_request(&mut stream) {
         Ok(request) => request,
         Err((status, message)) => {
             let response = HttpResponse::json(status, json!({"ok":false,"error":message}));
@@ -245,6 +248,7 @@ fn handle_connection(mut stream: TcpStream, state: LanAppState) {
         }
     };
 
+    request.remote_addr = remote_addr;
     let response = tauri::async_runtime::block_on(route_request(request, state));
     write_response(&mut stream, response);
 }
@@ -361,7 +365,7 @@ async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse
         ("GET", "/api/health") => HttpResponse::json("200 OK", json!({
             "ok":true,"service":"Contabilidad MenuCraft LAN","message":"Servidor local activo"
         })),
-        ("POST", "/api/login") => api_login(&request.body, &state).await,
+        ("POST", "/api/login") => api_login(&request.body, &state, &request.remote_addr).await,
         ("POST", "/api/logout") => {
             let session = bearer_token(&request.headers).and_then(|token| {
                 state.sessions.lock().ok()?.remove(&token)
@@ -425,7 +429,10 @@ struct LoginInput {
     password: String,
 }
 
-async fn api_login(body: &[u8], state: &LanAppState) -> HttpResponse {
+async fn api_login(body: &[u8], state: &LanAppState, remote_addr: &str) -> HttpResponse {
+    if login_is_blocked(state, remote_addr) {
+        return HttpResponse::json("429 Too Many Requests", json!({"ok":false,"error":"Demasiados intentos. Espera 10 minutos antes de volver a intentarlo."}));
+    }
     let input: LoginInput = match serde_json::from_slice(body) {
         Ok(input) => input,
         Err(_) => return HttpResponse::json("400 Bad Request", json!({"ok":false,"error":"Completa usuario y contraseña."})),
@@ -462,6 +469,7 @@ async fn api_login(body: &[u8], state: &LanAppState) -> HttpResponse {
     let _ = sqlx::query("INSERT INTO audit_log(table_name,record_id,action,user_id,detail) VALUES('users',?,'LOGIN',?,'Acceso desde punto de venta LAN')")
         .bind(user_id.to_string()).bind(user_id).execute(&state.pool).await;
 
+    if let Ok(mut attempts) = state.login_attempts.lock() { attempts.remove(remote_addr); }
     let token = Uuid::new_v4().simple().to_string();
     let session = SellerSession {
         user_id,
@@ -480,6 +488,23 @@ async fn api_login(body: &[u8], state: &LanAppState) -> HttpResponse {
         "ok":true,"token":token,"expires_in":SESSION_HOURS*60*60,
         "seller":{"id":user_id,"username":username,"full_name":full_name}
     }))
+}
+
+fn login_is_blocked(state: &LanAppState, remote_addr: &str) -> bool {
+    let Ok(mut attempts) = state.login_attempts.lock() else { return true; };
+    let now = Instant::now();
+    let entries = attempts.entry(remote_addr.to_string()).or_default();
+    entries.retain(|time| now.duration_since(*time) < Duration::from_secs(10 * 60));
+    entries.len() >= 8
+}
+
+fn record_failed_login(state: &LanAppState, remote_addr: &str) {
+    if let Ok(mut attempts) = state.login_attempts.lock() {
+        let now = Instant::now();
+        let entries = attempts.entry(remote_addr.to_string()).or_default();
+        entries.retain(|time| now.duration_since(*time) < Duration::from_secs(10 * 60));
+        entries.push(now);
+    }
 }
 
 async fn api_catalog(state: &LanAppState) -> HttpResponse {
