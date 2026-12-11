@@ -95,7 +95,7 @@ pub async fn create_seller(
     let result = sqlx::query(
         "INSERT INTO users(username,full_name,password_hash,role,is_active,must_change_password) VALUES(?,?,?,'CASHIER',1,0)"
     )
-    .bind(&username)
+    .bind(username.as_str())
     .bind(full_name)
     .bind(password_hash)
     .execute(&state.pool)
@@ -598,7 +598,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         if let Some(row) = sqlx::query(
             "SELECT r.seller_id,s.sale_number,s.total_cents,COALESCE((SELECT SUM(amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) AS paid_cents \
              FROM lan_sale_requests r JOIN sales s ON s.id=r.sale_id WHERE r.request_id=?"
-        ).bind(&request_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())? {
+        ).bind(request_id.as_str()).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())? {
             let owner: i64 = row.get("seller_id");
             if owner != session.user_id {
                 return Err("Este identificador de solicitud ya fue utilizado.".into());
@@ -660,7 +660,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         let inserted = sqlx::query(
             "INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,notes,created_by) \
              VALUES(?,?,?,0,0,?,'DRAFT',?,?)"
-        ).bind(&sale_number).bind(&sold_at).bind(subtotal).bind(total)
+        ).bind(sale_number.as_str()).bind(sold_at.as_str()).bind(subtotal).bind(total)
          .bind(input.reference.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()))
          .bind(session.user_id).execute(&mut *conn).await.map_err(|e| e.to_string())?;
         let sale_id = inserted.last_insert_rowid();
@@ -679,7 +679,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         sqlx::query(
             "INSERT INTO sale_payments(sale_id,account_id,payment_method,amount_cents,reference_number,paid_at,status,created_by) \
              VALUES(?,?,?,?,?,?,'POSTED',?)"
-        ).bind(sale_id).bind(account_id).bind(&input.payment_method).bind(input.paid_amount_cents)
+        ).bind(sale_id).bind(account_id).bind(input.payment_method.as_str()).bind(input.paid_amount_cents)
          .bind(input.reference.as_deref().map(|v| v.trim()).filter(|v| !v.is_empty()))
          .bind(&sold_at).bind(session.user_id)
          .execute(&mut *conn).await.map_err(|e| e.to_string())?;
