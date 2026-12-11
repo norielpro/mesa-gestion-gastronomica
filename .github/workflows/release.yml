@@ -15,7 +15,7 @@ jobs:
       - name: Descargar instaladores de la compilación
         uses: actions/download-artifact@v8
         with:
-          name: Contabilidad-MenuCraft-Windows-0.8.3
+          name: Contabilidad-MenuCraft-Windows-0.8.4
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -39,14 +39,14 @@ jobs:
           EXE: ${{ steps.installers.outputs.exe }}
           MSI: ${{ steps.installers.outputs.msi }}
         run: |
-          if gh release view v0.8.3 >/dev/null 2>&1; then
-            gh release edit v0.8.3 \
-              --title "Contabilidad MenuCraft 0.8.3" \
+          if gh release view v0.8.4 >/dev/null 2>&1; then
+            gh release edit v0.8.4 \
+              --title "Contabilidad MenuCraft 0.8.4" \
               --notes "Contabilidad MenuCraft para Windows. Incluye instalador EXE y paquete MSI. Moneda CUP; aplicación de escritorio local con punto de venta para vendedores por Wi-Fi LAN, sesiones individuales y registro transaccional de ventas. Hecho por Noriel Morales."
-            gh release upload v0.8.3 "$EXE" "$MSI" --clobber
+            gh release upload v0.8.4 "$EXE" "$MSI" --clobber
           else
-            gh release create v0.8.3 "$EXE" "$MSI" \
-              --title "Contabilidad MenuCraft 0.8.3" \
+            gh release create v0.8.4 "$EXE" "$MSI" \
+              --title "Contabilidad MenuCraft 0.8.4" \
               --notes "Contabilidad MenuCraft para Windows. Incluye instalador EXE y paquete MSI. Moneda CUP; aplicación de escritorio local con punto de venta para vendedores por Wi-Fi LAN, sesiones individuales y registro transaccional de ventas. Hecho por Noriel Morales." \
               --target "$TARGET_SHA"
           fi
