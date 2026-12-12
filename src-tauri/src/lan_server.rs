@@ -416,6 +416,10 @@ async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse
             }
             api_commercial(&state).await
         },
+        ("GET", "/api/cash/status") => {
+            if authenticated_session(&request.headers, &state).is_none() { return unauthorized(); }
+            api_cash_status(&state).await
+        },
         ("GET", "/api/seller/summary") => {
             let Some(session) = authenticated_session(&request.headers, &state) else {
                 return unauthorized();
@@ -669,6 +673,14 @@ async fn api_commercial(state: &LanAppState) -> HttpResponse {
     HttpResponse::json("200 OK", json!({"ok":true,"areas":areas,"discounts":discounts,"taxes":taxes}))
 }
 
+async fn api_cash_status(state: &LanAppState) -> HttpResponse {
+    match sqlx::query("SELECT s.session_number,s.opened_at,a.name AS account_name FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id WHERE s.status='OPEN' ORDER BY s.id DESC LIMIT 1").fetch_optional(&state.pool).await {
+        Ok(Some(row)) => HttpResponse::json("200 OK", json!({"ok":true,"open":true,"session_number":row.get::<String,_>("session_number"),"opened_at":row.get::<String,_>("opened_at"),"account_name":row.get::<String,_>("account_name")})),
+        Ok(None) => HttpResponse::json("200 OK", json!({"ok":true,"open":false})),
+        Err(_) => HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo consultar la apertura de caja y jornada."})),
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SaleInput {
@@ -740,6 +752,9 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
                 "total_cents":row.get::<i64,_>("total_cents"),"paid_cents":row.get::<i64,_>("paid_cents")
             }));
         }
+
+        let day_open = sqlx::query("SELECT session_number FROM cash_register_sessions WHERE status='OPEN' LIMIT 1").fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
+        if day_open.is_none() { return Err("No se puede vender: la caja está cerrada y la jornada no ha comenzado. Solicita al administrador que abra la caja y el día desde Caja y Banco.".into()); }
 
         let mut lines = Vec::new();
         let mut subtotal: i64 = 0;
