@@ -635,6 +635,34 @@ async fn api_catalog(state: &LanAppState) -> HttpResponse {
     }
 }
 
+async fn api_commercial(state: &LanAppState) -> HttpResponse {
+    let areas = match sqlx::query("SELECT id,name FROM sales_areas WHERE is_active=1 ORDER BY name COLLATE NOCASE")
+        .fetch_all(&state.pool).await {
+        Ok(rows) => rows.into_iter().map(|r| json!({"id":r.get::<i64,_>("id"),"name":r.get::<String,_>("name")})).collect::<Vec<_>>(),
+        Err(_) => return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudieron consultar las áreas."})),
+    };
+    let discounts = match sqlx::query("SELECT id,name,discount_type,value,scope,scope_id,max_discount_cents,requires_authorization FROM discount_rules WHERE is_active=1 AND requires_authorization=0 AND scope IN ('ALL','AREA') ORDER BY name COLLATE NOCASE")
+        .fetch_all(&state.pool).await {
+        Ok(rows) => rows.into_iter().map(|r| json!({
+            "id":r.get::<i64,_>("id"),"name":r.get::<String,_>("name"),
+            "discount_type":r.get::<String,_>("discount_type"),"value":r.get::<i64,_>("value"),
+            "scope":r.get::<String,_>("scope"),"scope_id":r.get::<Option<i64>,_>("scope_id"),
+            "max_discount_cents":r.get::<Option<i64>,_>("max_discount_cents")
+        })).collect::<Vec<_>>(),
+        Err(_) => return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudieron consultar los descuentos."})),
+    };
+    let taxes = match sqlx::query("SELECT id,name,rate_basis_points,calculation_mode FROM tax_rules WHERE is_active=1 AND scope='ALL' ORDER BY id")
+        .fetch_all(&state.pool).await {
+        Ok(rows) => rows.into_iter().map(|r| json!({
+            "id":r.get::<i64,_>("id"),"name":r.get::<String,_>("name"),
+            "rate_basis_points":r.get::<i64,_>("rate_basis_points"),
+            "calculation_mode":r.get::<String,_>("calculation_mode")
+        })).collect::<Vec<_>>(),
+        Err(_) => return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudieron consultar los impuestos."})),
+    };
+    HttpResponse::json("200 OK", json!({"ok":true,"areas":areas,"discounts":discounts,"taxes":taxes}))
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SaleInput {
@@ -643,6 +671,8 @@ struct SaleInput {
     payment_method: String,
     paid_amount_cents: i64,
     reference: Option<String>,
+    area_id: Option<i64>,
+    discount_rule_id: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -736,7 +766,75 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             subtotal = subtotal.checked_add(line_total).ok_or("El total de la venta es demasiado grande.")?;
             lines.push((product_id, name, quantity, price, cost, line_total));
         }
-        let total = subtotal;
+        let area = if let Some(area_id) = input.area_id {
+            sqlx::query("SELECT id,name FROM sales_areas WHERE id=? AND is_active=1")
+                .bind(area_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+        } else {
+            sqlx::query("SELECT id,name FROM sales_areas WHERE name='General' COLLATE NOCASE AND is_active=1")
+                .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+        }.ok_or_else(|| "El área seleccionada no está activa. Actualiza la pantalla y vuelve a intentarlo.".to_string())?;
+        let area_id: i64 = area.get("id");
+        let area_name: String = area.get("name");
+
+        let mut discount_cents: i64 = 0;
+        let mut discount_rule_id: Option<i64> = None;
+        let mut discount_name: Option<String> = None;
+        if let Some(rule_id) = input.discount_rule_id {
+            let rule = sqlx::query("SELECT id,name,discount_type,value,scope,scope_id,max_discount_cents,requires_authorization FROM discount_rules WHERE id=? AND is_active=1")
+                .bind(rule_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
+                .ok_or_else(|| "El descuento seleccionado ya no está activo.".to_string())?;
+            let scope: String = rule.get("scope");
+            let scope_id: Option<i64> = rule.get("scope_id");
+            let requires_auth: i64 = rule.get("requires_authorization");
+            if requires_auth != 0 { return Err("Este descuento requiere autorización del administrador.".into()); }
+            if scope == "AREA" && scope_id != Some(area_id) { return Err("El descuento no corresponde al área seleccionada.".into()); }
+            if scope != "ALL" && scope != "AREA" { return Err("Este tipo de descuento aún no está disponible en el punto de venta.".into()); }
+            let kind: String = rule.get("discount_type");
+            let value: i64 = rule.get("value");
+            let calculated = if kind == "PERCENT" {
+                ((subtotal as i128 * value as i128 + 5000) / 10000).min(i64::MAX as i128) as i64
+            } else if kind == "FIXED" { value } else { return Err("Tipo de descuento no válido.".into()); };
+            let cap: Option<i64> = rule.get("max_discount_cents");
+            discount_cents = cap.map(|v| calculated.min(v)).unwrap_or(calculated);
+            discount_rule_id = Some(rule_id);
+            discount_name = Some(rule.get("name"));
+        }
+        if discount_cents > subtotal { return Err("El descuento no puede superar el subtotal.".into()); }
+        let discounted = subtotal - discount_cents;
+
+        let tax_rows = sqlx::query("SELECT id,name,rate_basis_points,calculation_mode FROM tax_rules WHERE is_active=1 AND scope='ALL' ORDER BY id")
+            .fetch_all(&mut *conn).await.map_err(|e| e.to_string())?;
+        let inclusive_rate: i64 = tax_rows.iter().filter(|r| r.get::<String,_>("calculation_mode") == "INCLUSIVE")
+            .map(|r| r.get::<i64,_>("rate_basis_points")).sum();
+        let included_total = if inclusive_rate > 0 {
+            ((discounted as i128 * inclusive_rate as i128 + (10000 + inclusive_rate) as i128 / 2) / (10000 + inclusive_rate) as i128) as i64
+        } else { 0 };
+        let taxable_base = discounted - included_total;
+        let mut tax_lines: Vec<(i64,String,i64,String,i64)> = Vec::new();
+        let mut inclusive_allocated = 0_i64;
+        let inclusive_count = tax_rows.iter().filter(|r| r.get::<String,_>("calculation_mode") == "INCLUSIVE").count();
+        let mut inclusive_index = 0_usize;
+        let mut exclusive_tax = 0_i64;
+        for tax in &tax_rows {
+            let tax_id: i64 = tax.get("id");
+            let tax_name: String = tax.get("name");
+            let rate: i64 = tax.get("rate_basis_points");
+            let mode: String = tax.get("calculation_mode");
+            let amount = if mode == "INCLUSIVE" {
+                inclusive_index += 1;
+                let part = if inclusive_index == inclusive_count { included_total - inclusive_allocated }
+                    else { ((included_total as i128 * rate as i128 + inclusive_rate as i128 / 2) / inclusive_rate as i128) as i64 };
+                inclusive_allocated += part;
+                part
+            } else {
+                let part = ((taxable_base as i128 * rate as i128 + 5000) / 10000) as i64;
+                exclusive_tax = exclusive_tax.checked_add(part).ok_or("El impuesto supera el límite permitido.")?;
+                part
+            };
+            tax_lines.push((tax_id,tax_name,rate,mode,amount));
+        }
+        let tax = exclusive_tax;
+        let total = discounted.checked_add(exclusive_tax).ok_or("El total de la venta es demasiado grande.")?;
         if input.paid_amount_cents > total {
             return Err("El importe recibido no puede superar el total de la venta.".into());
         }
@@ -760,10 +858,11 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         let sale_number = format!("VTA-LAN-{}", Uuid::new_v4().simple());
 
         let inserted = sqlx::query(
-            "INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,notes,created_by) \
-             VALUES(?,?,?,0,0,?,'DRAFT',NULL,?)"
-        ).bind(sale_number.as_str()).bind(sold_at.as_str()).bind(subtotal).bind(total)
-         .bind(session.user_id).execute(&mut *conn).await.map_err(|e| e.to_string())?;
+            "INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,notes,created_by,area_id,area_name_snapshot,discount_rule_id,discount_name_snapshot) \
+             VALUES(?,?,?,?,? ,?,'DRAFT',NULL,?,?,?,?,?)"
+        ).bind(sale_number.as_str()).bind(sold_at.as_str()).bind(subtotal).bind(discount_cents).bind(tax).bind(total)
+         .bind(session.user_id).bind(area_id).bind(area_name.as_str()).bind(discount_rule_id).bind(discount_name.as_deref())
+         .execute(&mut *conn).await.map_err(|e| e.to_string())?;
         let sale_id = inserted.last_insert_rowid();
 
         for (product_id, name, quantity, price, _cost, line_total) in &lines {
@@ -772,6 +871,12 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
                  VALUES(?,?,?,?,?,0,0,?)"
             ).bind(sale_id).bind(*product_id).bind(name.as_str()).bind(*quantity).bind(*price).bind(*line_total)
              .execute(&mut *conn).await.map_err(|e| e.to_string())?;
+        }
+
+        for (tax_id, tax_name, rate, mode, amount) in &tax_lines {
+            sqlx::query("INSERT INTO sale_tax_lines(sale_id,tax_rule_id,tax_name_snapshot,rate_basis_points,calculation_mode,taxable_base_cents,tax_cents) VALUES(?,?,?,?,?,?,?)")
+                .bind(sale_id).bind(*tax_id).bind(tax_name.as_str()).bind(*rate).bind(mode.as_str()).bind(taxable_base).bind(*amount)
+                .execute(&mut *conn).await.map_err(|e| e.to_string())?;
         }
 
         // El trigger de SQLite descuenta existencias y registra Kardex al completar.
@@ -792,6 +897,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
         Ok(json!({
             "ok":true,"duplicate":false,"sale_id":sale_id,"sale_number":sale_number,
             "total_cents":total,"paid_cents":input.paid_amount_cents,
+            "discount_cents":discount_cents,"tax_cents":tax,"area_name":area_name,
             "balance_cents":total-input.paid_amount_cents,
             "seller":{"id":session.user_id,"full_name":session.full_name}
         }))
