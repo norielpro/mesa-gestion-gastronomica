@@ -6,7 +6,7 @@ import { renderCommercialSettings } from './src/commercial-settings.js';
 const routes = {
   dashboard: { title: 'Resumen', eyebrow: 'VISTA GENERAL', heading: 'Resumen general', description: 'Una visión clara del movimiento de tu negocio.', phase: 1 },
   ventas: { title: 'Ventas', heading: 'Ventas', description: 'Registro y seguimiento de las ventas del restaurante.', phase: 3, icon: '↗' },
-  caja: { title: 'Caja y banco', heading: 'Caja y banco', description: 'Control de saldos, entradas, salidas y movimientos.', phase: 4, icon: '▣' },
+  caja: { title: 'Caja y Transferencias', heading: 'Caja y Transferencias', description: 'Control de saldos, entradas, salidas y movimientos.', phase: 4, icon: '▣' },
   gastos: { title: 'Gastos', heading: 'Gastos', description: 'Clasificación y control de los gastos del negocio.', phase: 5, icon: '↘' },
   inventario: { title: 'Inventario', heading: 'Inventario e insumos', description: 'Existencias, costos, movimientos y niveles mínimos.', phase: 6, icon: '▤' },
   utiles: { title: 'Útiles', heading: 'Útiles', description: 'Herramientas, materiales y equipamiento menor.', phase: 7, icon: '⌑' },
