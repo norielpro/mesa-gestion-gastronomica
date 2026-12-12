@@ -776,7 +776,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             sqlx::query("SELECT id,name FROM sales_areas WHERE id=? AND is_active=1")
                 .bind(area_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
         } else {
-            sqlx::query("SELECT id,name FROM sales_areas WHERE name='General' COLLATE NOCASE AND is_active=1")
+            sqlx::query("SELECT id,name FROM sales_areas WHERE is_active=1 ORDER BY CASE WHEN name='General' COLLATE NOCASE THEN 0 ELSE 1 END,id LIMIT 1")
                 .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
         }).ok_or_else(|| "El área seleccionada no está activa. Actualiza la pantalla y vuelve a intentarlo.".to_string())?;
         let area_id: i64 = area.get("id");
