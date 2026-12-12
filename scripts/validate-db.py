@@ -129,6 +129,11 @@ def main():
         saved_sale = db.execute("SELECT subtotal_cents,discount_cents,tax_cents,total_cents,area_name_snapshot,discount_name_snapshot FROM sales WHERE id=?", (commercial_sale_id,)).fetchone()
         assert saved_sale["total_cents"] == 9409 and saved_sale["tax_cents"] == 409, f"Cálculo comercial incorrecto: {dict(saved_sale)}"
         assert db.execute("SELECT SUM(tax_cents) FROM sale_tax_lines WHERE sale_id=?", (commercial_sale_id,)).fetchone()[0] == 1227
+        area_report = db.execute("SELECT area_name_snapshot,COUNT(*),SUM(total_cents) FROM sales WHERE status='COMPLETED' AND id=? GROUP BY area_name_snapshot", (commercial_sale_id,)).fetchone()
+        tax_report = db.execute("SELECT SUM(t.tax_cents) FROM sale_tax_lines t JOIN sales s ON s.id=t.sale_id WHERE s.id=?", (commercial_sale_id,)).fetchone()[0]
+        discount_report = db.execute("SELECT COALESCE(discount_name_snapshot,'Descuento manual'),SUM(discount_cents) FROM sales WHERE id=? AND discount_cents>0 GROUP BY COALESCE(discount_name_snapshot,'Descuento manual')", (commercial_sale_id,)).fetchone()
+        assert area_report[0] == 'General' and area_report[1] == 1 and area_report[2] == 9409
+        assert tax_report == 1227 and discount_report[0] == 'Promo prueba' and discount_report[1] == 1000
         image_columns = {r["name"] for r in db.execute("PRAGMA table_info(inventory_items)")}
         assert {"image_data", "image_mime", "image_updated_at"} <= image_columns, "Faltan columnas de imágenes de productos"
         sale_audit = db.execute("SELECT user_id FROM audit_log WHERE table_name='sales' AND record_id=? ORDER BY id DESC LIMIT 1",
