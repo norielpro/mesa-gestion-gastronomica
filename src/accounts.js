@@ -56,7 +56,7 @@ export async function accountSummary(){
 
 export async function activeCashSession(){
  const x=await db();
- const rows=await x.select(`SELECT s.*,a.name account_name,
+ const rows=await x.select(`SELECT s.*,CASE WHEN date(s.opened_at,'localtime')=date('now','localtime') THEN 1 ELSE 0 END is_today,a.name account_name,
  s.opening_cash_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END)
  FROM financial_movements m WHERE m.account_id=s.account_id AND m.status='POSTED'
  AND julianday(m.created_at)>=julianday(s.opened_at)),0) expected_cash_cents
