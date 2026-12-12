@@ -753,7 +753,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             }));
         }
 
-        let day_open = sqlx::query("SELECT session_number FROM cash_register_sessions WHERE status='OPEN' LIMIT 1").fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
+        let day_open = sqlx::query("SELECT session_number FROM cash_register_sessions WHERE status='OPEN' AND date(opened_at,'localtime')=date('now','localtime') LIMIT 1").fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
         if day_open.is_none() { return Err("No se puede vender: la caja está cerrada y la jornada no ha comenzado. Solicita al administrador que abra la caja y el día desde Caja y Banco.".into()); }
 
         let mut lines = Vec::new();
