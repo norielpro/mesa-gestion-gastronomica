@@ -828,7 +828,7 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             let mode: String = tax.get("calculation_mode");
             let amount = if mode == "INCLUSIVE" {
                 inclusive_index += 1;
-                let part = if inclusive_index == inclusive_count { included_total - inclusive_allocated }
+                let part = if inclusive_rate <= 0 { 0 } else if inclusive_index == inclusive_count { included_total - inclusive_allocated }
                     else { ((included_total as i128 * rate as i128 + inclusive_rate as i128 / 2) / inclusive_rate as i128) as i64 };
                 inclusive_allocated += part;
                 part
