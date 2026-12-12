@@ -674,7 +674,7 @@ async fn api_commercial(state: &LanAppState) -> HttpResponse {
 }
 
 async fn api_cash_status(state: &LanAppState) -> HttpResponse {
-    match sqlx::query("SELECT s.session_number,s.opened_at,a.name AS account_name FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id WHERE s.status='OPEN' ORDER BY s.id DESC LIMIT 1").fetch_optional(&state.pool).await {
+    match sqlx::query("SELECT s.session_number,s.opened_at,a.name AS account_name FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id WHERE s.status='OPEN' AND date(s.opened_at,'localtime')=date('now','localtime') ORDER BY s.id DESC LIMIT 1").fetch_optional(&state.pool).await {
         Ok(Some(row)) => HttpResponse::json("200 OK", json!({"ok":true,"open":true,"session_number":row.get::<String,_>("session_number"),"opened_at":row.get::<String,_>("opened_at"),"account_name":row.get::<String,_>("account_name")})),
         Ok(None) => HttpResponse::json("200 OK", json!({"ok":true,"open":false})),
         Err(_) => HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudo consultar la apertura de caja y jornada."})),
