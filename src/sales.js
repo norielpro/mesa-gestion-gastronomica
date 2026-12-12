@@ -11,7 +11,6 @@ export async function commercialOptions(){const x=await db();const [areas,taxes,
 export function calculateCommercialTotals(subtotal,manualDiscount,discountRule,taxes){
  let discount=cents(manualDiscount);
  if(discountRule){
-  if(Number(discountRule.requires_authorization))throw Error('Este descuento requiere autorización del administrador.');
   const ruleValue=Number(discountRule.value);
   const configured=discountRule.discount_type==='PERCENT'?Math.round(subtotal*ruleValue/10000):ruleValue;
   discount+=discountRule.max_discount_cents==null?configured:Math.min(configured,Number(discountRule.max_discount_cents));
