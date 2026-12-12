@@ -54,21 +54,24 @@ export async function accountSummary(){
  return {accounts:a,movements:m};
 }
 
-export async function currentCashSession(accountId){
+export async function activeCashSession(){
  const x=await db();
- const rows=await x.select(`SELECT s.*,a.name account_name,
+ const rows=await x.select(`SELECT s.*,CASE WHEN date(s.opened_at,'localtime')=date('now','localtime') THEN 1 ELSE 0 END is_today,a.name account_name,
  s.opening_cash_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END)
  FROM financial_movements m WHERE m.account_id=s.account_id AND m.status='POSTED'
  AND julianday(m.created_at)>=julianday(s.opened_at)),0) expected_cash_cents
  FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id
- WHERE s.account_id=$1 AND s.status='OPEN' LIMIT 1`,[accountId]);
+ WHERE s.status='OPEN' ORDER BY s.id DESC LIMIT 1`);
  return rows[0]||null;
 }
+export async function currentCashSession(){return activeCashSession();}
 export async function openCashSession({accountId,openingCash}){
  const x=await db(),value=cents(openingCash);
  if(!accountId||value<0||!Number.isSafeInteger(value))throw Error('Indica una caja y un fondo inicial válido.');
  const a=await x.select("SELECT id FROM financial_accounts WHERE id=$1 AND account_type='CASH' AND is_active=1",[accountId]);
  if(!a.length)throw Error('Selecciona una cuenta de efectivo activa.');
+ const active=await x.select("SELECT session_number FROM cash_register_sessions WHERE status='OPEN' LIMIT 1");
+ if(active.length)throw Error('Ya existe una caja y jornada abiertas ('+active[0].session_number+'). Cierra esa jornada antes de abrir otra.');
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
  const n=await x.select("SELECT COUNT(*) n FROM cash_register_sessions WHERE substr(opened_at,1,10)=strftime('%Y-%m-%d','now')");
  const number='CJ-'+day+'-'+String(Number(n[0]?.n||0)+1).padStart(3,'0');
