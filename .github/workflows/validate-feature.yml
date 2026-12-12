@@ -1,7 +1,7 @@
 name: Validate Mesa feature branch (sin instalador)
 on:
   push:
-    branches: [feature/mesa-control-operativo-0.9.0]
+    branches: [feature/mesa-control-operativo-0.9.0, feature/areas-impuestos-descuentos]
   workflow_dispatch:
 permissions:
   contents: read
