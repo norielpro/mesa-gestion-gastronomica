@@ -24,6 +24,8 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Validar migraciones y reglas SQLite
         run: python scripts/validate-db.py
+      - name: Validar JavaScript del punto de venta móvil
+        run: node scripts/validate-lan-page.mjs
       - name: Instalar dependencias web
         run: npm install
       - name: Compilar interfaz web (sin EXE)
