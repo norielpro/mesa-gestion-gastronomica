@@ -13,7 +13,7 @@ function renderAccounts(){const box=$('#cashSummary');if(!box)return;
  const cash=accounts.filter(a=>a.account_type==='CASH'),bank=accounts.filter(a=>a.account_type==='BANK');
  const group=(title,kind,rows)=>'<section class="cash-account-group"><div class="cash-group-title"><span>'+(kind==='CASH'?'▣':'▤')+'</span><div><b>'+title+'</b><small>'+rows.length+' cuenta(s) activa(s)</small></div></div>'+rows.map(a=>'<article class="cash-account-card"><div class="cash-card-top"><span class="cash-account-name">'+esc(a.name)+'</span><button class="cash-edit" data-edit="'+a.id+'" title="Editar cuenta">Editar</button></div><div class="cash-balance">'+money(a.balance_cents)+'</div><div class="cash-card-meta">'+(a.institution_name?esc(a.institution_name):kind==='CASH'?'Efectivo':'Cuenta bancaria')+(a.account_reference?' · '+esc(a.account_reference):'')+'</div><div class="cash-card-actions"><button data-move="IN" data-account="'+a.id+'">＋ Entrada</button><button data-move="OUT" data-account="'+a.id+'">− Salida</button><button data-history="'+a.id+'">Ver historial</button></div></article>').join('')+'</section>';
  box.innerHTML=group('Caja','CASH',cash)+group('Banco','BANK',bank);
- const filter=$('#accountFilter'),previous=filter.value;filter.innerHTML='<option value="">Todas las cuentas</option>'+accounts.map(a=>'<option value="'+a.id+'" '+(Number(a.id)===Number(account.id)?'selected':'')+'>'+esc(a.name)+'</option>').join('');filter.value=previous;
+ const filter=$('#accountFilter'),previous=filter.value;filter.innerHTML='<option value="">Todas las cuentas</option>'+accounts.map(a=>'<option value="'+a.id+'">'+esc(a.name)+'</option>').join('');filter.value=previous;
 }
 async function renderCashShift(){
  const box=$('#cashShift');if(!box)return;
