@@ -22,7 +22,7 @@ export function calculateCommercialTotals(subtotal,manualDiscount,discountRule,t
  const includedTotal=inclusiveRate>0?Math.round(discounted*inclusiveRate/(10000+inclusiveRate)):0;
  const taxableBase=discounted-includedTotal;
  let allocated=0;
- const taxLines=inclusive.map((t,i)=>{const amount=i===inclusive.length-1?includedTotal-allocated:Math.round(includedTotal*Number(t.rate_basis_points)/inclusiveRate);allocated+=amount;return {tax_rule_id:t.id,name:t.name,rate_basis_points:Number(t.rate_basis_points),calculation_mode:'INCLUSIVE',taxable_base_cents:taxableBase,tax_cents:amount};});
+ const taxLines=inclusive.map((t,i)=>{const amount=i===inclusive.length-1?includedTotal-allocated:(inclusiveRate>0?Math.round(includedTotal*Number(t.rate_basis_points)/inclusiveRate):0);allocated+=amount;return {tax_rule_id:t.id,name:t.name,rate_basis_points:Number(t.rate_basis_points),calculation_mode:'INCLUSIVE',taxable_base_cents:taxableBase,tax_cents:amount};});
  for(const t of exclusive){const amount=Math.round(taxableBase*Number(t.rate_basis_points)/10000);taxLines.push({tax_rule_id:t.id,name:t.name,rate_basis_points:Number(t.rate_basis_points),calculation_mode:'EXCLUSIVE',taxable_base_cents:taxableBase,tax_cents:amount});}
  const taxLinesTotal=Math.round(taxLines.reduce((n,t)=>n+t.tax_cents,0));
  const tax=Math.round(taxLines.filter(t=>t.calculation_mode==='EXCLUSIVE').reduce((n,t)=>n+t.tax_cents,0));
