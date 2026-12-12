@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { initializeDatabase } from './src/database.js';
 import QRCode from 'qrcode';
+import { renderCommercialSettings } from './src/commercial-settings.js';
 
 const routes = {
   dashboard: { title: 'Resumen', eyebrow: 'VISTA GENERAL', heading: 'Resumen general', description: 'Una visión clara del movimiento de tu negocio.', phase: 1 },
@@ -14,6 +15,7 @@ const routes = {
   balance: { title: 'Balance general', heading: 'Balance general', description: 'Activos, pasivos y patrimonio neto.', phase: 10, icon: '▥' },
   reportes: { title: 'Reportes', heading: 'Reportes', description: 'Informes diarios, semanales, mensuales y anuales.', phase: 11, icon: '▧' },
   configuracion: { title: 'Configuración', heading: 'Configuración', description: 'Información y preferencias generales de MenuCraft.', phase: 5, icon: '⚙' },
+  comercial: { title: 'Configuración comercial', heading: 'Configuración comercial', description: 'Áreas, impuestos y descuentos.', phase: 7, icon: '％' },
   red: { title: 'Wi-Fi y vendedores', heading: 'Wi-Fi y vendedores', description: 'Conecta teléfonos, consulta la dirección de esta computadora y administra los códigos QR.', phase: 5, icon: '📶' }
 };
 const page = document.getElementById('pageContent');
@@ -163,7 +165,8 @@ function render() {
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
   crumb.textContent = item.title;
-  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : moduleView(key, item)));
+  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : (key === 'comercial' ? '' : moduleView(key, item))));
+  if (key === 'comercial') renderCommercialSettings(page);
   if (key === 'red') bindSellerSettings();
   document.querySelectorAll('.nav-link[data-route]').forEach(link => link.classList.toggle('active', link.dataset.route === key));
   sidebar.classList.remove('open');
