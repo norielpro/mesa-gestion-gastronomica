@@ -41,6 +41,8 @@ jobs:
           im.save("src-tauri/icons/icon.ico", sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])
           '@ | Set-Content -Encoding utf8 make_icon.py
           python make_icon.py
+      - name: Validar JavaScript del punto de venta móvil
+        run: node scripts/validate-lan-page.mjs
       - name: Instalar dependencias
         run: npm install
       - name: Compilar interfaz web
@@ -50,7 +52,7 @@ jobs:
       - name: Publicar instaladores como artefacto
         uses: actions/upload-artifact@v7
         with:
-          name: Contabilidad-MenuCraft-Windows-0.9.0
+          name: Contabilidad-MenuCraft-Windows-0.9.1
           path: |
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe

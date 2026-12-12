@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { initializeDatabase } from './src/database.js';
 import QRCode from 'qrcode';
+import { renderCommercialSettings } from './src/commercial-settings.js';
 
 const routes = {
   dashboard: { title: 'Resumen', eyebrow: 'VISTA GENERAL', heading: 'Resumen general', description: 'Una visión clara del movimiento de tu negocio.', phase: 1 },
@@ -14,6 +15,7 @@ const routes = {
   balance: { title: 'Balance general', heading: 'Balance general', description: 'Activos, pasivos y patrimonio neto.', phase: 10, icon: '▥' },
   reportes: { title: 'Reportes', heading: 'Reportes', description: 'Informes diarios, semanales, mensuales y anuales.', phase: 11, icon: '▧' },
   configuracion: { title: 'Configuración', heading: 'Configuración', description: 'Información y preferencias generales de MenuCraft.', phase: 5, icon: '⚙' },
+  comercial: { title: 'Configuración comercial', heading: 'Configuración comercial', description: 'Áreas, impuestos y descuentos.', phase: 7, icon: '％' },
   red: { title: 'Wi-Fi y vendedores', heading: 'Wi-Fi y vendedores', description: 'Conecta teléfonos, consulta la dirección de esta computadora y administra los códigos QR.', phase: 5, icon: '📶' }
 };
 const page = document.getElementById('pageContent');
@@ -39,7 +41,7 @@ function configurationView() {
   return `
     <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN DEL SISTEMA</div><h1>Configuración general</h1><p>Información del entorno de trabajo y preferencias contables.</p></div></div>
     <div class="settings-overview-grid">
-      <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.8.4</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
+      <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.9.1</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
       <article class="panel"><div class="panel-head"><div><h2>Preferencias contables</h2><div class="panel-sub">Configuración base del sistema.</div></div></div><div class="settings-info-row"><span>Moneda de trabajo</span><strong>CUP · Peso cubano</strong></div><div class="settings-info-row"><span>Base de datos</span><strong>SQLite local</strong></div><p class="panel-sub settings-note">Los datos se conservan en la computadora principal. Mantén copias de seguridad periódicas de la base de datos.</p></article>
     </div>`;
 }
@@ -163,7 +165,8 @@ function render() {
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
   crumb.textContent = item.title;
-  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : moduleView(key, item)));
+  page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : (key === 'comercial' ? '' : moduleView(key, item))));
+  if (key === 'comercial') renderCommercialSettings(page);
   if (key === 'red') bindSellerSettings();
   document.querySelectorAll('.nav-link[data-route]').forEach(link => link.classList.toggle('active', link.dataset.route === key));
   sidebar.classList.remove('open');

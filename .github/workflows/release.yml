@@ -15,7 +15,7 @@ jobs:
       - name: Descargar instaladores de la compilación
         uses: actions/download-artifact@v8
         with:
-          name: Contabilidad-MenuCraft-Windows-0.9.0
+          name: Contabilidad-MenuCraft-Windows-0.9.1
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -39,14 +39,14 @@ jobs:
           EXE: ${{ steps.installers.outputs.exe }}
           MSI: ${{ steps.installers.outputs.msi }}
         run: |
-          if gh release view v0.9.0 >/dev/null 2>&1; then
-            gh release edit v0.9.0 \
-              --title "Contabilidad MenuCraft 0.9.0" \
-              --notes "Contabilidad MenuCraft 0.9.0 para Windows. Incluye EXE y MSI. Novedades: alertas de inventario por stock mínimo y agotados; apertura, cierre y arqueo de caja (las ventas en efectivo requieren una caja abierta); panel de resultados diarios; resumen privado de ventas por vendedor; fotografías WebP de productos con caché local en teléfonos; respaldos automáticos diarios de SQLite con retención de 30 copias. Mantiene ventas LAN guardadas directamente en la base de datos de la computadora. Hecho por Noriel Morales."
-            gh release upload v0.9.0 "$EXE" "$MSI" --clobber
+          if gh release view v0.9.1 >/dev/null 2>&1; then
+            gh release edit v0.9.1 \
+              --title "Contabilidad MenuCraft 0.9.1" \
+              --notes "Contabilidad MenuCraft 0.9.1 para Windows. Incluye EXE y MSI. Novedades: áreas de venta configurables; impuestos e IVA incluidos o añadidos al precio; descuentos y promociones globales o por área con límites y fechas de vigencia; aplicación coherente en ventas de escritorio y teléfonos; desglose fiscal histórico por venta; informes por área, impuestos y descuentos; respaldo y restauración compatibles con la nueva configuración. Mantiene ventas LAN guardadas directamente en SQLite de la computadora. Hecho por Noriel Morales."
+            gh release upload v0.9.1 "$EXE" "$MSI" --clobber
           else
-            gh release create v0.9.0 "$EXE" "$MSI" \
-              --title "Contabilidad MenuCraft 0.9.0" \
-              --notes "Contabilidad MenuCraft 0.9.0 para Windows. Incluye EXE y MSI. Novedades: alertas de inventario por stock mínimo y agotados; apertura, cierre y arqueo de caja (las ventas en efectivo requieren una caja abierta); panel de resultados diarios; resumen privado de ventas por vendedor; fotografías WebP de productos con caché local en teléfonos; respaldos automáticos diarios de SQLite con retención de 30 copias. Mantiene ventas LAN guardadas directamente en la base de datos de la computadora. Hecho por Noriel Morales." \
+            gh release create v0.9.1 "$EXE" "$MSI" \
+              --title "Contabilidad MenuCraft 0.9.1" \
+              --notes "Contabilidad MenuCraft 0.9.1 para Windows. Incluye EXE y MSI. Novedades: áreas de venta configurables; impuestos e IVA incluidos o añadidos al precio; descuentos y promociones globales o por área con límites y fechas de vigencia; aplicación coherente en ventas de escritorio y teléfonos; desglose fiscal histórico por venta; informes por área, impuestos y descuentos; respaldo y restauración compatibles con la nueva configuración. Mantiene ventas LAN guardadas directamente en SQLite de la computadora. Hecho por Noriel Morales." \
               --target "$TARGET_SHA"
           fi

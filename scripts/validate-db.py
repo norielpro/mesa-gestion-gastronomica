@@ -19,8 +19,9 @@ def main():
         db.executescript((MIGRATIONS / "004_lan_sales.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "005_cash_register.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "006_product_images.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "007_commercial_settings.sql").read_text(encoding="utf-8"))
 
-        required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions"}
+        required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions", "sales_areas", "tax_rules", "discount_rules", "sale_tax_lines"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required - present
         assert not missing, f"Faltan tablas: {sorted(missing)}"
@@ -96,6 +97,43 @@ def main():
         db.execute("""UPDATE cash_register_sessions SET closing_cash_cents=50200,expected_cash_cents=50200,difference_cents=0,
                       closed_at=strftime('%Y-%m-%dT%H:%M:%f','now'),status='CLOSED' WHERE id=?""", (shift_id,))
         assert db.execute("SELECT status FROM cash_register_sessions WHERE id=?", (shift_id,)).fetchone()[0] == "CLOSED"
+        assert db.execute("SELECT name FROM sales_areas WHERE name='General' AND is_active=1").fetchone(), "Falta el área General inicial"
+        assert db.execute("SELECT COUNT(*) FROM tax_rules").fetchone()[0] == 0, "No deben imponerse tasas fiscales predeterminadas"
+        sale_columns = {r["name"] for r in db.execute("PRAGMA table_info(sales)")}
+        assert {"area_id", "area_name_snapshot", "discount_rule_id", "discount_name_snapshot"} <= sale_columns, "Faltan snapshots comerciales en ventas"
+        db.execute("INSERT INTO tax_rules(name,rate_basis_points,calculation_mode) VALUES('Impuesto añadido',500,'EXCLUSIVE')")
+        tax_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("INSERT INTO tax_rules(name,rate_basis_points,calculation_mode) VALUES('IVA incluido',1000,'INCLUSIVE')")
+        inclusive_tax_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("INSERT INTO discount_rules(name,discount_type,value,scope) VALUES('Promo prueba','PERCENT',1000,'ALL')")
+        discount_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        assert db.execute("SELECT rate_basis_points FROM tax_rules WHERE id=?", (tax_id,)).fetchone()[0] == 500
+        assert db.execute("SELECT value FROM discount_rules WHERE id=?", (discount_id,)).fetchone()[0] == 1000
+
+        # Venta de prueba con descuento, impuesto incluido y añadido: 10 000 - 1 000 + 409 = 9 409 centavos.
+        area_id = db.execute("SELECT id FROM sales_areas WHERE name='General'").fetchone()[0]
+        discounted_base = 10000 - 1000
+        included_tax = round(discounted_base * 1000 / (10000 + 1000))
+        taxable_base = discounted_base - included_tax
+        added_tax = round(taxable_base * 500 / 10000)
+        commercial_total = discounted_base + added_tax
+        db.execute("""INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,
+                      area_id,area_name_snapshot,discount_rule_id,discount_name_snapshot)
+                      VALUES('VTA-COMM-TEST','2026-12-12T12:00:00',10000,1000,?,?, 'COMPLETED',?,?,?,'Promo prueba')""",
+                   (added_tax, commercial_total, area_id, 'General', discount_id))
+        commercial_sale_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO sale_tax_lines(sale_id,tax_rule_id,tax_name_snapshot,rate_basis_points,calculation_mode,taxable_base_cents,tax_cents)
+                      VALUES(?,?, 'IVA incluido',1000,'INCLUSIVE',?,?)""", (commercial_sale_id, inclusive_tax_id, taxable_base, included_tax))
+        db.execute("""INSERT INTO sale_tax_lines(sale_id,tax_rule_id,tax_name_snapshot,rate_basis_points,calculation_mode,taxable_base_cents,tax_cents)
+                      VALUES(?,?, 'Impuesto añadido',500,'EXCLUSIVE',?,?)""", (commercial_sale_id, tax_id, taxable_base, added_tax))
+        saved_sale = db.execute("SELECT subtotal_cents,discount_cents,tax_cents,total_cents,area_name_snapshot,discount_name_snapshot FROM sales WHERE id=?", (commercial_sale_id,)).fetchone()
+        assert saved_sale["total_cents"] == 9409 and saved_sale["tax_cents"] == 409, f"Cálculo comercial incorrecto: {dict(saved_sale)}"
+        assert db.execute("SELECT SUM(tax_cents) FROM sale_tax_lines WHERE sale_id=?", (commercial_sale_id,)).fetchone()[0] == 1227
+        area_report = db.execute("SELECT area_name_snapshot,COUNT(*),SUM(total_cents) FROM sales WHERE status='COMPLETED' AND id=? GROUP BY area_name_snapshot", (commercial_sale_id,)).fetchone()
+        tax_report = db.execute("SELECT SUM(t.tax_cents) FROM sale_tax_lines t JOIN sales s ON s.id=t.sale_id WHERE s.id=?", (commercial_sale_id,)).fetchone()[0]
+        discount_report = db.execute("SELECT COALESCE(discount_name_snapshot,'Descuento manual'),SUM(discount_cents) FROM sales WHERE id=? AND discount_cents>0 GROUP BY COALESCE(discount_name_snapshot,'Descuento manual')", (commercial_sale_id,)).fetchone()
+        assert area_report[0] == 'General' and area_report[1] == 1 and area_report[2] == 9409
+        assert tax_report == 1227 and discount_report[0] == 'Promo prueba' and discount_report[1] == 1000
         image_columns = {r["name"] for r in db.execute("PRAGMA table_info(inventory_items)")}
         assert {"image_data", "image_mime", "image_updated_at"} <= image_columns, "Faltan columnas de imágenes de productos"
         sale_audit = db.execute("SELECT user_id FROM audit_log WHERE table_name='sales' AND record_id=? ORDER BY id DESC LIMIT 1",
@@ -110,7 +148,7 @@ def main():
 
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–006, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–007, áreas, impuestos y descuentos configurables, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
         return 0
     finally:
         db.close()
