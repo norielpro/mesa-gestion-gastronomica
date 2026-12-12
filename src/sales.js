@@ -25,9 +25,9 @@ export function calculateCommercialTotals(subtotal,manualDiscount,discountRule,t
  let allocated=0;
  const taxLines=inclusive.map((t,i)=>{const amount=i===inclusive.length-1?includedTotal-allocated:Math.round(includedTotal*Number(t.rate_basis_points)/inclusiveRate);allocated+=amount;return {tax_rule_id:t.id,name:t.name,rate_basis_points:Number(t.rate_basis_points),calculation_mode:'INCLUSIVE',taxable_base_cents:taxableBase,tax_cents:amount};});
  for(const t of exclusive){const amount=Math.round(taxableBase*Number(t.rate_basis_points)/10000);taxLines.push({tax_rule_id:t.id,name:t.name,rate_basis_points:Number(t.rate_basis_points),calculation_mode:'EXCLUSIVE',taxable_base_cents:taxableBase,tax_cents:amount});}
- const tax=cents(taxLines.reduce((n,t)=>n+t.tax_cents,0));
- const exclusiveTax=cents(taxLines.filter(t=>t.calculation_mode==='EXCLUSIVE').reduce((n,t)=>n+t.tax_cents,0));
- return {discount,tax,taxLines,total:discounted+exclusiveTax};
+ const taxLinesTotal=cents(taxLines.reduce((n,t)=>n+t.tax_cents,0));
+ const tax=cents(taxLines.filter(t=>t.calculation_mode==='EXCLUSIVE').reduce((n,t)=>n+t.tax_cents,0));
+ return {discount,tax,taxLines,taxLinesTotal,total:discounted+tax};
 }
 export async function listSales(){const x=await db();return x.select("SELECT s.id,s.sale_number,s.sold_at,s.total_cents,s.status,COALESCE((SELECT SUM(p.amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) paid_cents,(SELECT COUNT(*) FROM sale_items i WHERE i.sale_id=s.id) lines,COALESCE(s.area_name_snapshot,'General') area_name FROM sales s WHERE s.status='COMPLETED' ORDER BY s.id DESC LIMIT 100");}
 export async function salesToday(){const x=await db(),day=stamp().slice(0,10),r=await x.select("SELECT COUNT(*) count,COALESCE(SUM(total_cents),0) total FROM sales WHERE status='COMPLETED' AND substr(sold_at,1,10)=$1",[day]);return r[0]||{count:0,total:0};}
