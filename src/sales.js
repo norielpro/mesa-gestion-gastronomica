@@ -6,7 +6,7 @@ async function db(){const x=await initializeDatabase();if(!x.available)throw Err
 export async function commercialOptions(){const x=await db();const [areas,taxes,discounts]=await Promise.all([
  x.select('SELECT id,name FROM sales_areas WHERE is_active=1 ORDER BY name COLLATE NOCASE'),
  x.select("SELECT id,name,rate_basis_points,calculation_mode,scope,scope_id FROM tax_rules WHERE is_active=1 ORDER BY id"),
- x.select("SELECT id,name,discount_type,value,scope,scope_id,max_discount_cents,requires_authorization FROM discount_rules WHERE is_active=1 ORDER BY name COLLATE NOCASE")
+ x.select("SELECT id,name,discount_type,value,scope,scope_id,max_discount_cents,requires_authorization FROM discount_rules WHERE is_active=1 AND (starts_at IS NULL OR starts_at<=strftime('%Y-%m-%dT%H:%M','now','localtime')) AND (ends_at IS NULL OR ends_at>=strftime('%Y-%m-%dT%H:%M','now','localtime')) ORDER BY name COLLATE NOCASE")
 ]);return {areas,taxes,discounts};}
 export function calculateCommercialTotals(subtotal,manualDiscount,discountRule,taxes){
  let discount=cents(manualDiscount);
