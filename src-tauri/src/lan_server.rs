@@ -409,13 +409,13 @@ async fn route_request(request: HttpRequest, state: LanAppState) -> HttpResponse
                 return unauthorized();
             }
             api_catalog(&state).await
-        }
+        },
         ("GET", "/api/commercial") => {
             if authenticated_session(&request.headers, &state).is_none() {
                 return unauthorized();
             }
             api_commercial(&state).await
-        }
+        },
         ("GET", "/api/seller/summary") => {
             let Some(session) = authenticated_session(&request.headers, &state) else {
                 return unauthorized();
@@ -772,13 +772,13 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             subtotal = subtotal.checked_add(line_total).ok_or("El total de la venta es demasiado grande.")?;
             lines.push((product_id, name, quantity, price, cost, line_total));
         }
-        let area = if let Some(area_id) = input.area_id {
+        let area = (if let Some(area_id) = input.area_id {
             sqlx::query("SELECT id,name FROM sales_areas WHERE id=? AND is_active=1")
                 .bind(area_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
         } else {
             sqlx::query("SELECT id,name FROM sales_areas WHERE name='General' COLLATE NOCASE AND is_active=1")
                 .fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?
-        }.ok_or_else(|| "El área seleccionada no está activa. Actualiza la pantalla y vuelve a intentarlo.".to_string())?;
+        }).ok_or_else(|| "El área seleccionada no está activa. Actualiza la pantalla y vuelve a intentarlo.".to_string())?;
         let area_id: i64 = area.get("id");
         let area_name: String = area.get("name");
 
