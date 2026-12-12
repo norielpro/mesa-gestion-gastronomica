@@ -41,6 +41,7 @@ export async function saveSale({items,discount,discountRuleId,areaId,paymentMeth
  const rule=discountRuleId?options.discounts.find(d=>Number(d.id)===Number(discountRuleId)):null;
  if(discountRuleId&&!rule)throw Error('El descuento seleccionado ya no está activo.');
  if(rule&&rule.scope==='AREA'&&Number(rule.scope_id)!==Number(area.id))throw Error('Este descuento no corresponde al área seleccionada.');
+ if(rule&&!['ALL','AREA'].includes(rule.scope))throw Error('Este tipo de descuento aún no está disponible.');
  const totals=calculateCommercialTotals(subtotal,discount,rule,options.taxes);
  if(paid<=0||paid>totals.total)throw Error('El importe recibido debe ser mayor que cero y no superar el total.');
  const type=paymentMethod==='CASH'?'CASH':'BANK',accounts=await x.select('SELECT id FROM financial_accounts WHERE account_type=$1 AND is_active=1 ORDER BY id LIMIT 1',[type]);
