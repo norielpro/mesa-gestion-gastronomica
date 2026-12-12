@@ -36,13 +36,14 @@ export async function saveSale({items,discount,discountRuleId,areaId,paymentMeth
  if(!lines.length||lines.some(i=>!i.name||!Number.isFinite(i.qty)||i.qty<=0||i.price<0||(i.inventoryItemId!==null&&!Number.isInteger(i.inventoryItemId))))throw Error('Completa los productos, cantidades y precios.');
  for(const i of lines){if(i.inventoryItemId!==null){const linked=await x.select('SELECT id FROM inventory_items WHERE id=$1 AND is_active=1',[i.inventoryItemId]);if(!linked.length)throw Error('Uno de los insumos seleccionados no está activo en el inventario.');}}
  const subtotal=lines.reduce((a,i)=>a+Math.round(i.qty*i.price),0),paid=cents(paidAmount),options=await commercialOptions();
- const area=options.areas.find(a=>Number(a.id)===Number(areaId))||options.areas.find(a=>a.name==='General');
- if(!area)throw Error('No hay un área de venta activa. Configura al menos un área.');
+ const area=options.areas.find(a=>Number(a.id)===Number(areaId));
+ if(!area)throw Error('Selecciona un área de venta activa para registrar esta venta.');
  const rule=discountRuleId?options.discounts.find(d=>Number(d.id)===Number(discountRuleId)):null;
  if(discountRuleId&&!rule)throw Error('El descuento seleccionado ya no está activo.');
  if(rule&&rule.scope==='AREA'&&Number(rule.scope_id)!==Number(area.id))throw Error('Este descuento no corresponde al área seleccionada.');
  if(rule&&!['ALL','AREA'].includes(rule.scope))throw Error('Este tipo de descuento aún no está disponible.');
  const totals=calculateCommercialTotals(subtotal,discount,rule,options.taxes);
+ if(!['CASH','BANK_TRANSFER'].includes(paymentMethod))throw Error('La forma de cobro debe ser Caja (efectivo) o Transferencia.');
  if(paid<=0||paid>totals.total)throw Error('El importe recibido debe ser mayor que cero y no superar el total.');
  const type=paymentMethod==='CASH'?'CASH':'BANK',accounts=await x.select('SELECT id FROM financial_accounts WHERE account_type=$1 AND is_active=1 ORDER BY id LIMIT 1',[type]);
  if(!accounts.length)throw Error(type==='CASH'?'No hay una Caja activa.':'No hay una cuenta de Banco activa.');
