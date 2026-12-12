@@ -2,7 +2,7 @@ import {initializeDatabase} from './database.js';
 export const money=c=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'CUP',minimumFractionDigits:2}).format((Number(c)||0)/100);
 const cents=v=>Math.round((Number(v)||0)*100);
 const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
-async function db(){const r=await initializeDatabase();if(!r.available)throw Error('Caja y Banco funcionan en la aplicación de escritorio, donde SQLite guarda los movimientos localmente.');return r.db;}
+async function db(){const r=await initializeDatabase();if(!r.available)throw Error('Caja y Transferencias funcionan en la aplicación de escritorio, donde SQLite guarda los movimientos localmente.');return r.db;}
 export async function listAccounts(){
  const x=await db();
  return x.select(`SELECT a.id,a.name,a.account_type,a.institution_name,a.account_reference,a.opening_balance_cents,
@@ -19,7 +19,7 @@ export async function listMovements(accountId=null,limit=150){
 export async function createAccount({name,type,institution,reference}){
  const x=await db(),n=String(name||'').trim();
  if(n.length<2)throw Error('Escribe un nombre de cuenta.');
- if(!['CASH','BANK'].includes(type))throw Error('Selecciona Caja o Banco.');
+ if(!['CASH','BANK'].includes(type))throw Error('Selecciona Efectivo o Transferencias.');
  const r=await x.execute('INSERT INTO financial_accounts(name,account_type,institution_name,account_reference,opening_balance_cents,currency_code,is_active) VALUES($1,$2,$3,$4,0,\'CUP\',1)',[n,type,institution?.trim()||null,reference?.trim()||null]);
  return r.lastInsertId;
 }
