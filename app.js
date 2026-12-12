@@ -164,6 +164,8 @@ function moduleView(key, item) {
 function render() {
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
+  // Cada cambio de módulo comienza arriba; el scroll vive en este único contenedor.
+  page.scrollTop = 0;
   crumb.textContent = item.title;
   page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : (key === 'comercial' ? '' : moduleView(key, item))));
   if (key === 'comercial') renderCommercialSettings(page);
