@@ -55,6 +55,12 @@ pub fn run() {
             sql: include_str!("../migrations/007_commercial_settings.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 8,
+            description: "desactiva Salón como cuenta financiera porque es un área de venta",
+            sql: include_str!("../migrations/008_remove_salon_financial_account.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
