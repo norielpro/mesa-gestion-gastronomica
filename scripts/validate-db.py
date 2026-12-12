@@ -101,12 +101,34 @@ def main():
         assert db.execute("SELECT COUNT(*) FROM tax_rules").fetchone()[0] == 0, "No deben imponerse tasas fiscales predeterminadas"
         sale_columns = {r["name"] for r in db.execute("PRAGMA table_info(sales)")}
         assert {"area_id", "area_name_snapshot", "discount_rule_id", "discount_name_snapshot"} <= sale_columns, "Faltan snapshots comerciales en ventas"
-        db.execute("INSERT INTO tax_rules(name,rate_basis_points,calculation_mode) VALUES('IVA de prueba',1000,'EXCLUSIVE')")
+        db.execute("INSERT INTO tax_rules(name,rate_basis_points,calculation_mode) VALUES('Impuesto añadido',500,'EXCLUSIVE')")
         tax_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("INSERT INTO tax_rules(name,rate_basis_points,calculation_mode) VALUES('IVA incluido',1000,'INCLUSIVE')")
+        inclusive_tax_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
         db.execute("INSERT INTO discount_rules(name,discount_type,value,scope) VALUES('Promo prueba','PERCENT',1000,'ALL')")
         discount_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
-        assert db.execute("SELECT rate_basis_points FROM tax_rules WHERE id=?", (tax_id,)).fetchone()[0] == 1000
+        assert db.execute("SELECT rate_basis_points FROM tax_rules WHERE id=?", (tax_id,)).fetchone()[0] == 500
         assert db.execute("SELECT value FROM discount_rules WHERE id=?", (discount_id,)).fetchone()[0] == 1000
+
+        # Venta de prueba con descuento, impuesto incluido y añadido: 10 000 - 1 000 + 409 = 9 409 centavos.
+        area_id = db.execute("SELECT id FROM sales_areas WHERE name='General'").fetchone()[0]
+        discounted_base = 10000 - 1000
+        included_tax = round(discounted_base * 1000 / (10000 + 1000))
+        taxable_base = discounted_base - included_tax
+        added_tax = round(taxable_base * 500 / 10000)
+        commercial_total = discounted_base + added_tax
+        db.execute("""INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,
+                      area_id,area_name_snapshot,discount_rule_id,discount_name_snapshot)
+                      VALUES('VTA-COMM-TEST','2026-12-12T12:00:00',10000,1000,?,?, 'COMPLETED',?,?,?,'Promo prueba')""",
+                   (added_tax, commercial_total, area_id, 'General', discount_id))
+        commercial_sale_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO sale_tax_lines(sale_id,tax_rule_id,tax_name_snapshot,rate_basis_points,calculation_mode,taxable_base_cents,tax_cents)
+                      VALUES(?,?, 'IVA incluido',1000,'INCLUSIVE',?,?)""", (commercial_sale_id, inclusive_tax_id, taxable_base, included_tax))
+        db.execute("""INSERT INTO sale_tax_lines(sale_id,tax_rule_id,tax_name_snapshot,rate_basis_points,calculation_mode,taxable_base_cents,tax_cents)
+                      VALUES(?,?, 'Impuesto añadido',500,'EXCLUSIVE',?,?)""", (commercial_sale_id, tax_id, taxable_base, added_tax))
+        saved_sale = db.execute("SELECT subtotal_cents,discount_cents,tax_cents,total_cents,area_name_snapshot,discount_name_snapshot FROM sales WHERE id=?", (commercial_sale_id,)).fetchone()
+        assert saved_sale["total_cents"] == 9409 and saved_sale["tax_cents"] == 409, f"Cálculo comercial incorrecto: {dict(saved_sale)}"
+        assert db.execute("SELECT SUM(tax_cents) FROM sale_tax_lines WHERE sale_id=?", (commercial_sale_id,)).fetchone()[0] == 1227
         image_columns = {r["name"] for r in db.execute("PRAGMA table_info(inventory_items)")}
         assert {"image_data", "image_mime", "image_updated_at"} <= image_columns, "Faltan columnas de imágenes de productos"
         sale_audit = db.execute("SELECT user_id FROM audit_log WHERE table_name='sales' AND record_id=? ORDER BY id DESC LIMIT 1",
