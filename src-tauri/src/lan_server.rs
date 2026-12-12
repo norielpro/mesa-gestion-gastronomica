@@ -647,7 +647,7 @@ async fn api_commercial(state: &LanAppState) -> HttpResponse {
         Ok(rows) => rows.into_iter().map(|r| json!({"id":r.get::<i64,_>("id"),"name":r.get::<String,_>("name")})).collect::<Vec<_>>(),
         Err(_) => return HttpResponse::json("500 Internal Server Error", json!({"ok":false,"error":"No se pudieron consultar las áreas."})),
     };
-    let discounts = match sqlx::query("SELECT id,name,discount_type,value,scope,scope_id,max_discount_cents,requires_authorization FROM discount_rules WHERE is_active=1 AND requires_authorization=0 AND scope IN ('ALL','AREA') ORDER BY name COLLATE NOCASE")
+    let discounts = match sqlx::query("SELECT id,name,discount_type,value,scope,scope_id,max_discount_cents,requires_authorization FROM discount_rules WHERE is_active=1 AND requires_authorization=0 AND scope IN ('ALL','AREA') AND (starts_at IS NULL OR starts_at<=strftime('%Y-%m-%dT%H:%M','now','localtime')) AND (ends_at IS NULL OR ends_at>=strftime('%Y-%m-%dT%H:%M','now','localtime')) ORDER BY name COLLATE NOCASE")
         .fetch_all(&state.pool).await {
         Ok(rows) => rows.into_iter().map(|r| json!({
             "id":r.get::<i64,_>("id"),"name":r.get::<String,_>("name"),
