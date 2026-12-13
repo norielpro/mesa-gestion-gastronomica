@@ -1,4 +1,5 @@
 name: Build Contabilidad MenuCraft para Windows
+# Build 0.9.1 con la corrección de carga de imágenes del Menú
 on:
   push:
     branches: [main, master]
