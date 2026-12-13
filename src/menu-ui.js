@@ -67,7 +67,7 @@ function imageBlobBytes(value) {
   if (Array.isArray(value)) return new Uint8Array(value);
   if (typeof value === 'object') {
     if (Array.isArray(value.data)) return new Uint8Array(value.data);
-    const numericKeys = Object.keys(value).filter(k => /^\\d+$/.test(k)).sort((a,b)=>Number(a)-Number(b));
+    const numericKeys = Object.keys(value).filter(k => /^\d+$/.test(k)).sort((a,b)=>Number(a)-Number(b));
     if (numericKeys.length) return new Uint8Array(numericKeys.map(k=>value[k]));
     return null;
   }
@@ -80,7 +80,7 @@ function imageBlobBytes(value) {
     if (encoded.startsWith('[')) {
       try { const parsed = JSON.parse(encoded); if (Array.isArray(parsed)) return new Uint8Array(parsed); } catch {}
     }
-    const binary = atob(encoded.replace(/\\s/g, ''));
+    const binary = atob(encoded.replace(/\s/g, ''));
     const bytes = new Uint8Array(binary.length);
     for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
     return bytes;
@@ -103,7 +103,7 @@ async function refresh() {
           const bytes=imageBlobBytes(row.image_data);
           if(!bytes?.length) continue;
           const mime=String(row.image_mime||'image/webp').toLowerCase();
-          if(!/^image\\/(webp|png|jpeg|jpg|gif|avif)$/.test(mime)) continue;
+          if(!/^image\/(webp|png|jpeg|jpg|gif|avif)$/.test(mime)) continue;
           const blob=new Blob([bytes],{type:mime==='image/jpg'?'image/jpeg':mime});
           const url=URL.createObjectURL(blob);
           images.set(Number(row.id),url);
