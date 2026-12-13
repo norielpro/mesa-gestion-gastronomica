@@ -9,7 +9,18 @@ async function db(){const r=await initializeDatabase();if(!r.available)throw Err
 export async function listExpenseCategories(){
  const x=await db();
  for(const name of DEFAULT_CATEGORIES) await x.execute('INSERT OR IGNORE INTO expense_categories(name,is_active) VALUES($1,1)',[name]);
- return x.select("SELECT id,name FROM expense_categories WHERE is_active=1 AND name IN ('Insumos','Útiles','Mantenimiento','Transporte','Servicios','Otros') ORDER BY CASE name WHEN 'Insumos' THEN 1 WHEN 'Útiles' THEN 2 WHEN 'Mantenimiento' THEN 3 WHEN 'Transporte' THEN 4 WHEN 'Servicios' THEN 5 WHEN 'Otros' THEN 6 END");
+ return x.select('SELECT id,name FROM expense_categories WHERE is_active=1 ORDER BY name COLLATE NOCASE');
+
+}
+export async function createExpenseCategory(name){
+ const clean=String(name||'').trim().replace(/\s+/g,' ');
+ if(clean.length<2)throw Error('Escribe un concepto de al menos 2 caracteres.');
+ if(clean.length>60)throw Error('El concepto no puede superar los 60 caracteres.');
+ const x=await db();
+ await x.execute('INSERT OR IGNORE INTO expense_categories(name,is_active) VALUES($1,1)',[clean]);
+ const rows=await x.select('SELECT id,name FROM expense_categories WHERE name=$1 AND is_active=1',[clean]);
+ if(!rows.length)throw Error('No se pudo crear el concepto de gasto.');
+ return rows[0];
 }
 export async function listExpenses({from=null,to=null,categoryId=null,accountId=null,status='ALL'}={}){
  const x=await db(),where=[],args=[];
@@ -48,7 +59,7 @@ export async function createExpense({categoryId,accountId,description,amount,dat
  const accounts=await x.select('SELECT id FROM financial_accounts WHERE id=$1 AND is_active=1',[accountId]);
  if(!accounts.length)throw Error('La cuenta seleccionada no está activa.');
  const day=date||today();
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))throw Error('La fecha del gasto no es válida.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||Number.isNaN(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)throw Error('La fecha del gasto no es válida. Selecciona una fecha real del calendario.');
  const compact=day.replaceAll('-','');
  const seq=await x.select('SELECT COUNT(*) n FROM expenses WHERE expense_date=$1',[day]);
  const number='GAS-'+compact+'-'+String(Number(seq[0]?.n||0)+1).padStart(4,'0');
