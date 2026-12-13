@@ -179,6 +179,7 @@ function render() {
   if (key === 'red') bindSellerSettings();
   document.querySelectorAll('.nav-link[data-route]').forEach(link => link.classList.toggle('active', link.dataset.route === key));
   sidebar.classList.remove('open');
+  window.dispatchEvent(new CustomEvent('app:route-rendered', { detail: { key } }));
 }
 window.addEventListener('hashchange', render);
 document.getElementById('themeToggle').addEventListener('click', () => {

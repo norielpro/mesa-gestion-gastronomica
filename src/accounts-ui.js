@@ -1,7 +1,7 @@
 import {listAccounts,listMovements,createAccount,updateAccount,addMovement,transferBetween,activeCashSession,openCashSession,closeCashSession,forceCloseCashSession,forceOpenCashSession,money} from './accounts.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateNow=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());};
-const formatDate=v=>{const s=String(v||''),d=/^\\d{4}-\\d{2}-\\d{2}$/.test(s)?new Date(s+'T12:00:00'):new Date(s.replace(' ','T'));return d.toLocaleString('es-CU');};
+const formatDate=v=>{const s=String(v||''),d=/^\d{4}-\d{2}-\d{2}$/.test(s)?new Date(s+'T12:00:00'):new Date(s.replace(' ','T'));return d.toLocaleString('es-CU');};
 let accounts=[],selectedCashAccountId=null;
 const modal=(title,body)=>'<div class="cash-modal" id="cashModal"><section class="cash-modal-card" role="dialog" aria-modal="true"><div class="cash-modal-head"><h2>'+title+'</h2><button type="button" id="closeCashModal" aria-label="Cerrar">×</button></div>'+body+'</section></div>';
 function page(){return `<div class="page-heading"><div><div class="eyebrow">OPERACIONES · ETAPA 4</div><h1>Caja y Transferencias</h1><p>Controla el dinero disponible y cada movimiento de tu negocio.</p></div><span class="currency-pill">Moneda única: CUP</span></div>
@@ -18,7 +18,7 @@ function renderAccounts(){const box=$('#cashSummary');if(!box)return;
 async function renderCashShift(){
  const box=$('#cashShift');if(!box)return;
  const cash=accounts.filter(a=>a.account_type==='CASH');
- if(!cash.length){box.innerHTML='<h2>Turno de caja</h2><p class="cash-empty">Crea primero una cuenta de tipo Caja.</p>';return;}
+ if(!cash.length){box.innerHTML='<h2>Turno de caja</h2><p class="cash-empty">No existe una cuenta de efectivo activa. Crea una para poder abrir la caja.</p><div class="cash-shift-actions"><button class="primary-btn" type="button" id="createCashAccount">＋ Crear cuenta de caja</button></div>';$('#createCashAccount').onclick=openNewAccount;return;}
  const account=cash.find(a=>Number(a.id)===Number(selectedCashAccountId))||cash[0];selectedCashAccountId=account.id;
  const session=await activeCashSession();
  if(!session){
@@ -33,7 +33,7 @@ async function renderCashShift(){
   $('#forceOpenCash').onclick=()=>forceOpenCashModal(account,cash,session);
  }
 }
-async function refresh(){try{accounts=await listAccounts();renderAccounts();await renderCashShift();await history();}catch(e){$('#cashSummary').innerHTML='<div class="cash-error">'+esc(e.message)+'</div>';$('#cashMovements').textContent=e.message;}}
+async function refresh(){const summary=$('#cashSummary'),shift=$('#cashShift'),moves=$('#cashMovements');try{accounts=await listAccounts();renderAccounts();await renderCashShift();await history();}catch(e){const message=esc(e?.message||e||'Error desconocido al consultar la base de datos.');if(summary)summary.innerHTML='<div class="cash-error">No se pudieron cargar las cuentas: '+message+'</div>';if(shift)shift.innerHTML='<div class="cash-error"><b>No se pudo consultar el estado de la caja.</b><p>'+message+'</p><button type="button" class="secondary-btn" id="retryCashLoad">↻ Volver a intentar</button></div>';if(moves)moves.innerHTML='<div class="cash-error">No se pudieron cargar los movimientos.</div>';const retry=$('#retryCashLoad');if(retry)retry.onclick=refresh;}}
 async function history(id=null){const box=$('#cashMovements');if(!box)return;try{const rows=await listMovements(id||$('#accountFilter')?.value||null);if(!rows.length){box.innerHTML='<div class="cash-empty">No hay movimientos registrados todavía.</div>';return;}
  box.innerHTML='<table><thead><tr><th>Fecha</th><th>Cuenta</th><th>Descripción</th><th>Referencia</th><th>Tipo</th><th>Importe</th></tr></thead><tbody>'+rows.map(m=>'<tr><td>'+esc(formatDate(m.movement_date))+'</td><td><b>'+esc(m.account_name)+'</b></td><td>'+esc(m.description)+'</td><td>'+esc(m.reference_number||'—')+'</td><td><span class="movement-type '+(m.direction==='IN'?'in':'out')+'">'+(m.direction==='IN'?'Entrada':'Salida')+'</span></td><td class="movement-amount '+(m.direction==='IN'?'in':'out')+'">'+(m.direction==='IN'?'+':'−')+money(m.amount_cents)+'</td></tr>').join('')+'</tbody></table>';
  }catch(e){box.innerHTML='<div class="cash-error">'+esc(e.message)+'</div>';}}
@@ -61,4 +61,4 @@ function closeModal(){$('#cashModalHost').innerHTML='';}
 function bindModalClose(){$('#closeCashModal').onclick=closeModal;$('#cashModal').addEventListener('click',e=>{if(e.target.id==='cashModal')closeModal();});}
 function bind(){const box=$('#cashSummary');box.addEventListener('click',e=>{const m=e.target.closest('[data-move]'),ed=e.target.closest('[data-edit]'),h=e.target.closest('[data-history]');if(m)openMovement(Number(m.dataset.account),m.dataset.move);if(ed)openEdit(Number(ed.dataset.edit));if(h){$('#accountFilter').value=h.dataset.history;history(h.dataset.history);document.querySelector('.cash-history').scrollIntoView({behavior:'smooth'});}});$('#newAccount').onclick=openNewAccount;$('#newTransfer').onclick=openTransfer;$('#accountFilter').onchange=()=>history();refresh();}
 function render(){const key=(location.hash.replace(/^#\/?/,'').split('/')[0]||'dashboard');if(key!=='caja')return;const host=$('#pageContent');if(!host)return;host.innerHTML=page();bind();}
-window.addEventListener('hashchange',render);if((location.hash.replace(/^#\/?/,'').split('/')[0]||'dashboard')==='caja')render();
+window.addEventListener('app:route-rendered',event=>{if(event.detail?.key==='caja')render();});if((location.hash.replace(/^#\/?/,'').split('/')[0]||'dashboard')==='caja')render();
