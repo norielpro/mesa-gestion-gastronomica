@@ -11,6 +11,7 @@ export async function listExpenseCategories(){
  for(const name of DEFAULT_CATEGORIES) await x.execute('INSERT OR IGNORE INTO expense_categories(name,is_active) VALUES($1,1)',[name]);
  return x.select('SELECT id,name FROM expense_categories WHERE is_active=1 ORDER BY name COLLATE NOCASE');
 
+}
 export async function createExpenseCategory(name){
  const clean=String(name||'').trim().replace(/\s+/g,' ');
  if(clean.length<2)throw Error('Escribe un concepto de al menos 2 caracteres.');
@@ -20,7 +21,6 @@ export async function createExpenseCategory(name){
  const rows=await x.select('SELECT id,name FROM expense_categories WHERE name=$1 AND is_active=1',[clean]);
  if(!rows.length)throw Error('No se pudo crear el concepto de gasto.');
  return rows[0];
-}
 }
 export async function listExpenses({from=null,to=null,categoryId=null,accountId=null,status='ALL'}={}){
  const x=await db(),where=[],args=[];
