@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { initializeDatabase } from './src/database.js';
 import QRCode from 'qrcode';
 import { renderCommercialSettings } from './src/commercial-settings.js';
+import { renderMenu } from './src/menu-ui.js';
 
 const routes = {
   dashboard: { title: 'Resumen', eyebrow: 'VISTA GENERAL', heading: 'Resumen general', description: 'Una visión clara del movimiento de tu negocio.', phase: 1 },
@@ -9,6 +10,7 @@ const routes = {
   caja: { title: 'Caja y Transferencias', heading: 'Caja y Transferencias', description: 'Control de saldos, entradas, salidas y movimientos.', phase: 4, icon: '▣' },
   gastos: { title: 'Gastos', heading: 'Gastos', description: 'Clasificación y control de los gastos del negocio.', phase: 5, icon: '↘' },
   inventario: { title: 'Inventario', heading: 'Inventario e insumos', description: 'Existencias, costos, movimientos y niveles mínimos.', phase: 6, icon: '▤' },
+  menu: { title: 'Menú', heading: 'Menú del restaurante', description: 'Carta visual de productos disponibles y pedidos rápidos.', phase: 6, icon: '☷' },
   utiles: { title: 'Útiles', heading: 'Útiles', description: 'Herramientas, materiales y equipamiento menor.', phase: 7, icon: '⌑' },
   patrimonio: { title: 'Patrimonio', heading: 'Patrimonio', description: 'Registro y valoración de los activos del negocio.', phase: 8, icon: '▧' },
   resultados: { title: 'Estado de resultados', heading: 'Estado de resultados', description: 'Ingresos, costos, gastos y utilidad del período.', phase: 9, icon: '◷' },
@@ -40,6 +42,7 @@ function dashboardView() {
 function configurationView() {
   return `
     <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN DEL SISTEMA</div><h1>Configuración general</h1><p>Información del entorno de trabajo y preferencias contables.</p></div></div>
+    <section class="panel restaurant-profile-panel"><div class="panel-head"><div><h2>Datos del restaurante</h2><div class="panel-sub">El nombre guardado aparecerá en el encabezado del programa.</div></div></div><form id="restaurantProfileForm" class="restaurant-profile-form"><label class="field"><span>Nombre del restaurante *</span><input name="business_name" required maxlength="120" placeholder="Ej. Restaurante El Sabor"></label><label class="field"><span>Nombre legal (opcional)</span><input name="legal_name" maxlength="160"></label><label class="field"><span>Teléfono (opcional)</span><input name="phone" maxlength="40"></label><label class="field"><span>Dirección (opcional)</span><input name="address" maxlength="240"></label><div id="restaurantProfileMessage" class="seller-admin-note" role="status"></div><button class="primary-btn" type="submit">Guardar datos del restaurante</button></form></section>
     <div class="settings-overview-grid">
       <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.9.1</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
       <article class="panel"><div class="panel-head"><div><h2>Preferencias contables</h2><div class="panel-sub">Configuración base del sistema.</div></div></div><div class="settings-info-row"><span>Moneda de trabajo</span><strong>CUP · Peso cubano</strong></div><div class="settings-info-row"><span>Base de datos</span><strong>SQLite local</strong></div><p class="panel-sub settings-note">Los datos se conservan en la computadora principal. Mantén copias de seguridad periódicas de la base de datos.</p></article>
@@ -161,6 +164,8 @@ async function bindSellerSettings() {
 function moduleView(key, item) {
   return `<div class="page-heading"><div><div class="eyebrow">MÓDULO DEL SISTEMA</div><h1>${item.heading}</h1><p>${item.description}</p></div></div><section class="panel module-placeholder"><div><div class="module-icon">${item.icon}</div><h2>Este módulo aún no está activado</h2><p>Estamos construyendo el sistema por etapas. Esta sección se implementará en la etapa ${item.phase}, respetando la arquitectura y las reglas contables definidas para el proyecto.</p><span class="phase-tag">Planificado · Etapa ${item.phase} de 12</span></div></section>`;
 }
+function applyRestaurantName(name) { const value=String(name||'').trim()||'Mi restaurante'; const workspace=document.querySelector('.workspace strong'); if(workspace)workspace.textContent=value; const top=document.getElementById('topRestaurantName'); if(top)top.textContent=value; document.title=value+' · Contabilidad MenuCraft'; }
+async function bindConfiguration(){const form=document.getElementById('restaurantProfileForm');if(!form)return;const message=document.getElementById('restaurantProfileMessage');try{const state=await initializeDatabase();if(!state.available){message.textContent='Abre la aplicación de escritorio para editar los datos del restaurante.';return;}const profile=state.profile||{};for(const key of ['business_name','legal_name','phone','address'])form.elements[key].value=profile[key]||'';applyRestaurantName(profile.business_name);}catch(error){message.textContent=error.message;return;}form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]'),data=new FormData(form),name=String(data.get('business_name')||'').trim();if(!name){message.textContent='Escribe el nombre del restaurante.';return;}button.disabled=true;message.textContent='Guardando…';try{const state=await initializeDatabase();await state.db.execute("UPDATE business_profile SET business_name=$1,legal_name=$2,phone=$3,address=$4,updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=1",[name,String(data.get('legal_name')||'').trim()||null,String(data.get('phone')||'').trim()||null,String(data.get('address')||'').trim()||null]);applyRestaurantName(name);message.textContent='Datos del restaurante guardados correctamente.';}catch(error){message.textContent=error.message||'No se pudieron guardar los datos.';}finally{button.disabled=false;}});}
 function render() {
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
@@ -169,6 +174,8 @@ function render() {
   crumb.textContent = item.title;
   page.innerHTML = key === 'dashboard' || !routes[key] ? dashboardView() : (key === 'configuracion' ? configurationView() : (key === 'red' ? sellerNetworkView() : (key === 'comercial' ? '' : moduleView(key, item))));
   if (key === 'comercial') renderCommercialSettings(page);
+  if (key === 'menu') renderMenu(page);
+  if (key === 'configuracion') bindConfiguration();
   if (key === 'red') bindSellerSettings();
   document.querySelectorAll('.nav-link[data-route]').forEach(link => link.classList.toggle('active', link.dataset.route === key));
   sidebar.classList.remove('open');
@@ -187,6 +194,7 @@ document.getElementById('today').textContent = new Intl.DateTimeFormat('es', { w
 render();
 const databaseStatus = document.getElementById('databaseStatus');
 initializeDatabase().then(result => {
+  if (result.available && result.profile) applyRestaurantName(result.profile.business_name);
   if (!databaseStatus) return;
   databaseStatus.textContent = result.available
     ? 'SQLite local conectada · CUP'
