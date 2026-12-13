@@ -75,7 +75,7 @@ export async function openCashSession({accountId,openingCash,notes=null}){
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
  const n=await x.select("SELECT COUNT(*) n FROM cash_register_sessions WHERE substr(opened_at,1,10)=strftime('%Y-%m-%d','now')");
  const number='CJ-'+day+'-'+String(Number(n[0]?.n||0)+1).padStart(3,'0');
- const r=await x.execute("INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status) VALUES($1,$2,$3,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN')",[number,accountId,value]);
+ const r=await x.execute("INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status,notes) VALUES($1,$2,$3,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN',$4)",[number,accountId,value,notes]);
  return {id:r.lastInsertId,number};
 }
 export async function closeCashSession({sessionId,closingCash,notes='' }){
