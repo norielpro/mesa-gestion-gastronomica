@@ -23,3 +23,34 @@ html,body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
  .page-content,#pageContent{width:100%;height:auto;min-height:0;flex:1 1 0;margin:0;padding:26px 16px;overflow-y:auto}
  .footer{height:auto;min-height:48px;flex:0 0 auto}
 }
+
+/* Resumen: movimiento del negocio y actividad reciente conectados a SQLite */
+.dashboard-live-panel{min-width:0;min-height:255px}
+.dashboard-live-panel .panel-head a{font-size:10px;color:var(--green);text-decoration:none;font-weight:650}
+.dashboard-loading{min-height:170px;display:grid;place-items:center;color:var(--muted);font-size:11px}
+.dashboard-movement-content{padding-top:18px}
+.dashboard-chart-legend{display:flex;gap:18px;justify-content:flex-end;color:var(--muted);font-size:9px;margin-bottom:9px}
+.dashboard-chart-legend span{display:flex;align-items:center;gap:6px}
+.dashboard-chart-legend i{width:8px;height:8px;border-radius:3px;display:inline-block}
+.dashboard-chart-legend .sale-dot{background:#39866a}.dashboard-chart-legend .expense-dot{background:#d6a15d}
+.dashboard-chart-columns{height:116px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;border-bottom:1px solid var(--line);padding:0 5px}
+.dashboard-chart-day{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0}
+.dashboard-bars{height:94px;width:100%;display:flex;align-items:end;justify-content:center;gap:4px}
+.dashboard-bar{width:min(14px,35%);min-height:0;border-radius:4px 4px 0 0;display:block}
+.dashboard-bar.sales-bar{background:#39866a}.dashboard-bar.expenses-bar{background:#d6a15d}
+.dashboard-chart-day small{font-size:9px;color:var(--muted)}
+.dashboard-chart-totals{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px;color:var(--muted);font-size:10px}
+.dashboard-chart-totals b{color:var(--text);font-weight:700}
+.dashboard-activity-list{display:grid;margin-top:10px}
+.dashboard-activity-item{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:9px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.dashboard-activity-item:last-child{border-bottom:0}
+.dashboard-activity-icon{width:29px;height:29px;border-radius:8px;display:grid;place-items:center;background:var(--surface2);color:var(--green);font-size:14px}
+.dashboard-activity-icon.expense{color:#b87932}.dashboard-activity-icon.transfer{color:#627c9b}.dashboard-activity-icon.cash{color:#71877a}
+.dashboard-activity-copy{min-width:0;display:grid;gap:3px}
+.dashboard-activity-copy strong{font-size:10px;color:var(--text)}
+.dashboard-activity-copy small,.dashboard-activity-copy time{font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dashboard-activity-amount{font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dashboard-activity-amount.positive{color:#27815e}.dashboard-activity-amount.negative{color:#b56b43}.dashboard-activity-amount.neutral{color:var(--muted)}
+.dark .dashboard-chart-legend .sale-dot,.dark .dashboard-bar.sales-bar{background:#71c6a0}
+.dark .dashboard-chart-legend .expense-dot,.dark .dashboard-bar.expenses-bar{background:#d6a15d}
+@media(max-width:390px){.dashboard-chart-columns{gap:5px}.dashboard-activity-item{grid-template-columns:27px minmax(0,1fr) auto;gap:7px}.dashboard-activity-amount{font-size:9px}}
