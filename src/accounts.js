@@ -72,11 +72,22 @@ export async function openCashSession({accountId,openingCash,notes=null}){
  if(!a.length)throw Error('Selecciona una cuenta de efectivo activa.');
  const active=await x.select("SELECT session_number FROM cash_register_sessions WHERE status='OPEN' LIMIT 1");
  if(active.length)throw Error('Ya existe una caja y jornada abiertas ('+active[0].session_number+'). Cierra esa jornada antes de abrir otra.');
- const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
- const n=await x.select("SELECT COUNT(*) n FROM cash_register_sessions WHERE substr(opened_at,1,10)=strftime('%Y-%m-%d','now')");
+ const day=(await x.select("SELECT strftime('%Y%m%d','now','localtime') day"))[0].day;
+ const n=await x.select("SELECT COUNT(*) n FROM cash_register_sessions WHERE date(opened_at,'localtime')=date('now','localtime')");
  const number='CJ-'+day+'-'+String(Number(n[0]?.n||0)+1).padStart(3,'0');
  const r=await x.execute("INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status,notes) VALUES($1,$2,$3,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN',$4)",[number,accountId,value,notes]);
  return {id:r.lastInsertId,number};
+}
+/** Inicia la jornada de hoy. Si quedó una jornada anterior abierta, primero exige su arqueo y la cierra. */
+export async function startCashDay({accountId,openingCash,previousSessionId=null,previousClosingCash=null}){
+ const active=await activeCashSession();
+ if(active){
+  if(Number(active.is_today)===1)throw Error('La caja de hoy ya está abierta ('+active.session_number+'). Ya puedes registrar ventas.');
+  if(!previousSessionId||Number(previousSessionId)!==Number(active.id))throw Error('Hay una jornada anterior pendiente. Actualiza la pantalla antes de iniciar la de hoy.');
+  if(previousClosingCash===null||previousClosingCash===''||!Number.isFinite(Number(previousClosingCash))||Number(previousClosingCash)<0)throw Error('Indica el efectivo contado de la jornada anterior.');
+  await closeCashSession({sessionId:active.id,closingCash:previousClosingCash,notes:'Cierre de jornada anterior al iniciar un nuevo día.'});
+ }
+ return openCashSession({accountId,openingCash,notes:'Apertura de la jornada de trabajo.'});
 }
 export async function closeCashSession({sessionId,closingCash,notes='' }){
  const x=await db(),value=cents(closingCash);
