@@ -59,13 +59,63 @@ function showConfirm() {
     $('#menuConfirm').onclick=async()=>{const b=$('#menuConfirm'),msg=$('#menuConfirmMessage');b.disabled=true;b.textContent='Registrando…';try{if(!$('#menuArea').value)throw Error('Selecciona el área donde se realizó la venta.');const lines=[...cart].map(([id,q])=>{const p=items.find(x=>Number(x.id)===id);return {name:p.name,qty:q,price:(Number(p.sale_price_cents)/100).toFixed(2),inventoryItemId:id};});const result=await saveSale({items:lines,discount:0,discountRuleId:$('#menuPromotion').value||null,areaId:$('#menuArea').value,paymentMethod:$('#menuPayment').value,paidAmount:$('#menuPaid').value,reference:$('#menuReference').value,notes:'Venta registrada desde el Menú'});cart.clear();$('#menuConfirmHost').innerHTML='';$('#menuMessage').textContent='¡Orden confirmada! Venta '+result.number+' · '+money(result.total);await refresh();}catch(error){msg.textContent=error.message||'No se pudo confirmar la orden.';b.disabled=false;b.textContent='Confirmar venta';}};
   }).catch(e=>$('#menuMessage').textContent=e.message);
 }
+function imageBlobBytes(value) {
+  if (!value) return null;
+  if (value instanceof Uint8Array) return value;
+  if (value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  if (Array.isArray(value)) return new Uint8Array(value);
+  if (typeof value === 'object') {
+    if (Array.isArray(value.data)) return new Uint8Array(value.data);
+    const numericKeys = Object.keys(value).filter(k => /^\\d+$/.test(k)).sort((a,b)=>Number(a)-Number(b));
+    if (numericKeys.length) return new Uint8Array(numericKeys.map(k=>value[k]));
+    return null;
+  }
+  if (typeof value === 'string') {
+    let encoded = value.trim();
+    if (!encoded) return null;
+    const comma = encoded.indexOf(',');
+    if (encoded.startsWith('data:') && comma >= 0) encoded = encoded.slice(comma + 1);
+    // SQLite/Tauri puede entregar el BLOB como base64 o como texto JSON de bytes.
+    if (encoded.startsWith('[')) {
+      try { const parsed = JSON.parse(encoded); if (Array.isArray(parsed)) return new Uint8Array(parsed); } catch {}
+    }
+    const binary = atob(encoded.replace(/\\s/g, ''));
+    const bytes = new Uint8Array(binary.length);
+    for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+    return bytes;
+  }
+  return null;
+}
 async function refresh() {
   try {
-    items=await listInventoryItems({activeOnly:true}); commercial=await commercialOptions();
+    items=await listInventoryItems({activeOnly:true});
+    commercial=await commercialOptions();
+    // Evita conservar URLs antiguas si una fotografía fue sustituida en Inventario.
+    for (const url of images.values()) URL.revokeObjectURL(url);
+    images.clear();
     const state=await initializeDatabase();
-    if(state.available){const rows=await state.db.select('SELECT id,image_data,image_mime FROM inventory_items WHERE is_active=1 AND image_data IS NOT NULL');for(const row of rows){if(!row.image_data)continue;try{const bytes=row.image_data instanceof Uint8Array?row.image_data:new Uint8Array(row.image_data);images.set(Number(row.id),URL.createObjectURL(new Blob([bytes],{type:row.image_mime||'image/webp'})));}catch{}}}
+    if(state.available){
+      const rows=await state.db.select('SELECT id,image_data,image_mime FROM inventory_items WHERE is_active=1 AND image_data IS NOT NULL');
+      for(const row of rows){
+        if(!row.image_data) continue;
+        try {
+          const bytes=imageBlobBytes(row.image_data);
+          if(!bytes?.length) continue;
+          const mime=String(row.image_mime||'image/webp').toLowerCase();
+          if(!/^image\\/(webp|png|jpeg|jpg|gif|avif)$/.test(mime)) continue;
+          const blob=new Blob([bytes],{type:mime==='image/jpg'?'image/jpeg':mime});
+          const url=URL.createObjectURL(blob);
+          images.set(Number(row.id),url);
+        } catch(error) {
+          console.warn('No se pudo cargar la fotografía del producto '+row.id+':',error);
+        }
+      }
+    }
     renderCategories();renderProducts();renderOrder();
-  } catch(error) { $('#menuProducts').innerHTML='<div class="menu-empty">'+esc(error.message)+'</div>'; }
+  } catch(error) {
+    $('#menuProducts').innerHTML='<div class="menu-empty">'+esc(error.message)+'</div>';
+  }
 }
 export async function renderMenu(host) {
   host.innerHTML=page();cart=new Map();category='Todos';search='';
