@@ -4,6 +4,7 @@ export const money=c=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'
 const cents=v=>Math.round((Number(v)||0)*100);
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
 const DEFAULT_CATEGORIES=['Insumos','Útiles','Mantenimiento','Transporte','Servicios','Otros'];
+const PROTECTED_CATEGORIES=[...DEFAULT_CATEGORIES,'Compras y abastecimiento','Servicios básicos','Mantenimiento y reparación','Salarios y pagos al personal','Otros gastos'];
 async function db(){const r=await initializeDatabase();if(!r.available)throw Error('El módulo de gastos funciona en la aplicación de escritorio, donde SQLite guarda los datos localmente.');return r.db;}
 
 export async function listExpenseCategories(){
@@ -21,6 +22,39 @@ export async function createExpenseCategory(name){
  const rows=await x.select('SELECT id,name FROM expense_categories WHERE name=$1 AND is_active=1',[clean]);
  if(!rows.length)throw Error('No se pudo crear el concepto de gasto.');
  return rows[0];
+}
+
+export async function listCustomExpenseCategories(){
+ const rows=await listExpenseCategories();
+ return rows.filter(c=>!PROTECTED_CATEGORIES.includes(c.name));
+}
+export async function renameExpenseCategory(id,name){
+ const clean=String(name||'').trim().replace(/\\s+/g,' ');
+ if(clean.length<2)throw Error('Escribe un concepto de al menos 2 caracteres.');
+ if(clean.length>60)throw Error('El concepto no puede superar los 60 caracteres.');
+ const x=await db();
+ const current=await x.select('SELECT id,name FROM expense_categories WHERE id=$1 AND is_active=1',[id]);
+ if(!current.length)throw Error('El concepto ya no está disponible.');
+ if(PROTECTED_CATEGORIES.includes(current[0].name))throw Error('Los conceptos predeterminados no se pueden modificar.');
+ if(current[0].name.toLocaleLowerCase()===clean.toLocaleLowerCase())return current[0];
+ const duplicate=await x.select('SELECT id FROM expense_categories WHERE name=$1 AND is_active=1 AND id<>$2',[clean,id]);
+ if(duplicate.length)throw Error('Ya existe un concepto con ese nombre.');
+ // El concepto anterior queda inactivo y conserva su nombre para el historial.
+ let target=await x.select('SELECT id FROM expense_categories WHERE name=$1 AND is_active=0',[clean]);
+ let newId;
+ if(target.length){newId=target[0].id;await x.execute('UPDATE expense_categories SET is_active=1 WHERE id=$1',[newId]);}
+ else {const inserted=await x.execute('INSERT INTO expense_categories(name,is_active) VALUES($1,1)',[clean]);newId=inserted.lastInsertId;}
+ await x.execute('UPDATE expense_categories SET is_active=0 WHERE id=$1',[id]);
+ const rows=await x.select('SELECT id,name FROM expense_categories WHERE id=$1',[newId]);
+ return rows[0];
+}
+export async function deleteExpenseCategory(id){
+ const x=await db();
+ const rows=await x.select('SELECT id,name FROM expense_categories WHERE id=$1 AND is_active=1',[id]);
+ if(!rows.length)throw Error('El concepto ya no está disponible.');
+ if(PROTECTED_CATEGORIES.includes(rows[0].name))throw Error('Los conceptos predeterminados no se pueden eliminar.');
+ // Baja lógica: no se elimina la fila ni se modifican los gastos históricos.
+ await x.execute('UPDATE expense_categories SET is_active=0 WHERE id=$1',[id]);
 }
 export async function listExpenses({from=null,to=null,categoryId=null,accountId=null,status='ALL'}={}){
  const x=await db(),where=[],args=[];

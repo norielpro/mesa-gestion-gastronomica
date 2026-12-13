@@ -1,4 +1,4 @@
-import {listExpenseCategories,listExpenses,expenseSummary,createExpense,createExpenseCategory,cancelExpense,money} from './expenses.js';
+import {listExpenseCategories,listExpenses,expenseSummary,createExpense,createExpenseCategory,listCustomExpenseCategories,renameExpenseCategory,deleteExpenseCategory,cancelExpense,money} from './expenses.js';
 import {listAccounts} from './accounts.js';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
@@ -8,7 +8,7 @@ const modal=(title,body)=>'<div class="expense-modal" id="expenseModal"><section
 function page(){return `<div class="page-heading"><div><div class="eyebrow">OPERACIONES · ETAPA 5</div><h1>Gastos</h1><p>Registra y clasifica cada salida de dinero de tu negocio.</p></div><span class="currency-pill">Moneda única: CUP</span></div>
 <div class="expense-metrics" id="expenseMetrics"><div class="expense-loading">Calculando gastos del mes…</div></div>
 <section class="expense-report panel"><div class="expense-section-head"><div><h2>Gastos por categoría</h2><p>Distribución de los gastos contabilizados en el período.</p></div><span id="expensePeriodLabel"></span></div><div id="expenseCategoryReport" class="expense-category-report"></div></section>
-<div class="expense-toolbar"><div><h2>Registro de gastos</h2><p>Los gastos contabilizados descuentan el saldo de Caja o Banco automáticamente.</p></div><button class="primary-btn" id="newExpense">＋ Registrar gasto</button></div>
+<div class="expense-toolbar"><div><h2>Registro de gastos</h2><p>Los gastos contabilizados descuentan el saldo de Caja o Banco automáticamente.</p></div><div class="expense-toolbar-actions"><button class="secondary-btn" id="manageExpenseCategories">Administrar conceptos</button><button class="primary-btn" id="newExpense">＋ Registrar gasto</button></div></div>
 <section class="panel expense-history"><div class="expense-filters">
 <label><span>Desde</span><input id="expenseFrom" type="date" value="${monthStart()}"></label>
 <label><span>Hasta</span><input id="expenseTo" type="date" value="${today()}"></label>
@@ -30,6 +30,32 @@ async function refresh(){
 }
 function renderRows(rows){const box=$('#expenseRows');if(!box)return;if(!rows.length){box.innerHTML='<div class="expense-empty">No hay gastos que coincidan con los filtros.</div>';return;}
  box.innerHTML='<table><thead><tr><th>Fecha</th><th>Número</th><th>Descripción</th><th>Categoría</th><th>Cuenta</th><th>Estado</th><th>Importe</th><th></th></tr></thead><tbody>'+rows.map(e=>'<tr><td>'+esc(e.expense_date)+'</td><td><b>'+esc(e.expense_number)+'</b><small class="expense-reference">'+esc(e.document_reference||'')+'</small></td><td>'+esc(e.description)+'</td><td>'+esc(e.category_name||'Sin categoría')+'</td><td>'+esc(e.account_name)+'</td><td><span class="expense-status '+(e.status==='POSTED'?'posted':'cancelled')+'">'+(e.status==='POSTED'?'Contabilizado':'Anulado')+'</span></td><td class="expense-amount">'+money(e.amount_cents)+'</td><td>'+(e.status==='POSTED'?'<button class="expense-cancel" data-cancel="'+e.id+'">Anular</button>':'—')+'</td></tr>').join('')+'</tbody></table>';}
+
+async function openExpenseConceptManager(){
+ const host=$('#expenseModalHost');
+ const draw=async()=>{
+  const items=await listCustomExpenseCategories();
+  const body=items.length?'<div class="expense-concept-list">'+items.map(c=>'<div class="expense-concept-item"><span>'+esc(c.name)+'</span><div><button type="button" class="secondary-btn" data-concept-edit="'+c.id+'">Editar</button><button type="button" class="expense-concept-delete" data-concept-delete="'+c.id+'">Eliminar</button></div></div>').join('')+'</div>':'<div class="expense-empty">Todavía no has creado conceptos personalizados.</div>';
+  host.innerHTML=modal('Administrar conceptos de gastos',body+'<p class="expense-hint">Al editar un concepto, los gastos anteriores conservarán el nombre original. Al eliminarlo, dejará de aparecer para nuevos gastos, pero permanecerá en el historial.</p>');
+  bindModal();
+  host.querySelectorAll('[data-concept-edit]').forEach(button=>button.onclick=async()=>{
+   const item=items.find(c=>String(c.id)===button.dataset.conceptEdit);if(!item)return;
+   const name=prompt('Nuevo nombre para «'+item.name+'»:',item.name);if(name===null)return;
+   button.disabled=true;try{await renameExpenseCategory(item.id,name);categories=await listExpenseCategories();await draw();await refreshCategoryFilter();}catch(err){alert(err.message);button.disabled=false;}
+  });
+  host.querySelectorAll('[data-concept-delete]').forEach(button=>button.onclick=async()=>{
+   const item=items.find(c=>String(c.id)===button.dataset.conceptDelete);if(!item)return;
+   if(!confirm('¿Eliminar «'+item.name+'» de los conceptos disponibles? Los gastos anteriores se conservarán.'))return;
+   button.disabled=true;try{await deleteExpenseCategory(item.id);categories=await listExpenseCategories();await draw();await refreshCategoryFilter();}catch(err){alert(err.message);button.disabled=false;}
+  });
+ };
+ await draw();
+}
+async function refreshCategoryFilter(){
+ const select=$('#expenseCategoryFilter');if(!select)return;
+ const old=select.value;select.innerHTML='<option value="">Todas</option>'+categories.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+ if(categories.some(c=>String(c.id)===old))select.value=old;
+}
 function openNewExpense(){
  const catOptions=categories.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
  const accountOptions=accounts.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' · '+(a.account_type==='CASH'?'Caja':'Banco')+' · '+money(a.balance_cents)+'</option>').join('');
@@ -43,7 +69,7 @@ async function loadAccounts(){accounts=await listAccounts();const sel=$('#expens
 function closeModal(){$('#expenseModalHost').innerHTML='';}
 function bindModal(){$('#closeExpenseModal').onclick=closeModal;$('#expenseModal').addEventListener('click',e=>{if(e.target.id==='expenseModal')closeModal();});}
 function bind(){
- $('#newExpense').onclick=openNewExpense;
+ $('#newExpense').onclick=openNewExpense;$('#manageExpenseCategories').onclick=()=>openExpenseConceptManager().catch(e=>alert(e.message));
  ['expenseFrom','expenseTo','expenseCategoryFilter','expenseAccountFilter','expenseStatusFilter'].forEach(id=>$('#'+id).addEventListener('change',refresh));
  $('#clearExpenseFilters').onclick=()=>{$('#expenseFrom').value='';$('#expenseTo').value='';$('#expenseCategoryFilter').value='';$('#expenseAccountFilter').value='';$('#expenseStatusFilter').value='ALL';refresh();};
  $('#expenseCategoryFilter').innerHTML='<option value="">Todas</option>'+categories.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
