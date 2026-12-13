@@ -65,7 +65,7 @@ export async function activeCashSession(){
  return rows[0]||null;
 }
 export async function currentCashSession(){return activeCashSession();}
-export async function openCashSession({accountId,openingCash}){
+export async function openCashSession({accountId,openingCash,notes=null}){
  const x=await db(),value=cents(openingCash);
  if(!accountId||value<0||!Number.isSafeInteger(value))throw Error('Indica una caja y un fondo inicial válido.');
  const a=await x.select("SELECT id FROM financial_accounts WHERE id=$1 AND account_type='CASH' AND is_active=1",[accountId]);
@@ -75,7 +75,7 @@ export async function openCashSession({accountId,openingCash}){
  const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
  const n=await x.select("SELECT COUNT(*) n FROM cash_register_sessions WHERE substr(opened_at,1,10)=strftime('%Y-%m-%d','now')");
  const number='CJ-'+day+'-'+String(Number(n[0]?.n||0)+1).padStart(3,'0');
- const r=await x.execute("INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status) VALUES($1,$2,$3,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN')",[number,accountId,value]);
+ const r=await x.execute("INSERT INTO cash_register_sessions(session_number,account_id,opening_cash_cents,opened_at,status,notes) VALUES($1,$2,$3,strftime('%Y-%m-%dT%H:%M:%f','now'),'OPEN',$4)",[number,accountId,value,notes]);
  return {id:r.lastInsertId,number};
 }
 export async function closeCashSession({sessionId,closingCash,notes='' }){
@@ -94,4 +94,27 @@ export async function closeCashSession({sessionId,closingCash,notes='' }){
  if(!r.rowsAffected)throw Error('El turno ya está cerrado o no existe.');
  const rows=await x.select('SELECT expected_cash_cents,difference_cents FROM cash_register_sessions WHERE id=$1',[sessionId]);
  return rows[0];
+}
+
+
+/** Cierra una jornada abierta mediante confirmación explícita y motivo obligatorio. */
+export async function forceCloseCashSession({sessionId,closingCash,reason}) {
+ const note=String(reason||'').trim();
+ if(note.length<5) throw Error('Explica el motivo del cierre forzoso (mínimo 5 caracteres).');
+ const session=await activeCashSession();
+ if(!session || Number(session.id)!==Number(sessionId)) throw Error('La caja cambió de estado. Actualiza la pantalla e inténtalo nuevamente.');
+ return closeCashSession({sessionId,closingCash,notes:'CIERRE FORZOSO: '+note});
+}
+
+/** Abre una jornada incluso cuando hay una anterior abierta, cerrándola con arqueo antes. */
+export async function forceOpenCashSession({accountId,openingCash,previousSessionId=null,previousClosingCash=null,reason}) {
+ const note=String(reason||'').trim();
+ if(note.length<5) throw Error('Explica el motivo de la apertura forzosa (mínimo 5 caracteres).');
+ const active=await activeCashSession();
+ if(active) {
+  if(!previousSessionId || Number(active.id)!==Number(previousSessionId)) throw Error('Hay una jornada abierta ('+active.session_number+'). Actualiza la pantalla y revisa el cierre previo.');
+  if(previousClosingCash===null || previousClosingCash==='') throw Error('Indica el efectivo contado para cerrar la jornada anterior.');
+  await forceCloseCashSession({sessionId:active.id,closingCash:previousClosingCash,reason:'Cierre previo a apertura forzosa. '+note});
+ }
+ return openCashSession({accountId,openingCash,notes:'APERTURA FORZOSA: '+note});
 }
