@@ -1,6 +1,6 @@
 {
   "name": "mesa-gestion-gastronomica",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "private": true,
   "description": "Contabilidad MenuCraft — gestión local para Cuba en CUP",
   "scripts": {
