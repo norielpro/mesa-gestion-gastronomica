@@ -25,7 +25,7 @@ export async function createAccount({name,type,institution,reference}){
 }
 export async function updateAccount({id,name,institution,reference}){
  const x=await db(),n=String(name||'').trim();if(n.length<2)throw Error('Escribe un nombre de cuenta.');
- await x.execute('UPDATE financial_accounts SET name=$1,institution_name=$2,account_reference=$3,updated_at=CURRENT_TIMESTAMP WHERE id=$4 AND is_active=1',[n,institution?.trim()||null,reference?.trim()||null,id]);
+ await x.execute('UPDATE financial_accounts SET name=$1,institution_name=$2,account_reference=$3,updated_at=CURRENT_TIMESTAMP WHERE id=$4',[n,institution?.trim()||null,reference?.trim()||null,id]);
 }
 export async function addMovement({accountId,direction,amount,date,description,reference}){
  const x=await db(),value=cents(amount),desc=String(description||'').trim();
