@@ -31,11 +31,18 @@ async function loadBase(){
  expenseRows=await listExpenses({status:'ALL'});
 }
 function renderAccounts(){
- const rows=accounts.map(a=>'<tr><td><b>'+esc(a.name)+'</b><small>'+(a.account_type==='CASH'?'Efectivo':'Transferencias')+(a.institution_name?' · '+esc(a.institution_name):'')+'</small></td><td class="admin-money">'+money(a.balance_cents)+'</td><td>'+a.movement_count+'</td><td><span class="admin-state '+(a.is_active?'on':'off')+'">'+(a.is_active?'Activa':'Archivada')+'</span></td><td><div class="admin-actions">'+'<button data-account-edit="'+a.id+'">Editar</button>'+(Number(a.linked_count)===0?'<button class="danger" data-account-delete="'+a.id+'">Eliminar</button>':'<button data-account-toggle="'+a.id+'">'+(a.is_active?'Archivar':'Reactivar')+'</button>')</div></td></tr>').join('');
- $('#adminContent').innerHTML='<section class="panel admin-panel"><div class="admin-panel-head"><div><h2>Cuentas financieras y cajas</h2><p>Administra cajas de efectivo y cuentas de transferencias. No se borran físicamente si tienen historial.</p></div></div><div class="admin-table-wrap"><table><thead><tr><th>Cuenta</th><th>Saldo actual</th><th>Movimientos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="admin-empty">No hay cuentas.</td></tr>')+'</tbody></table></div></section>';
+ const rows=accounts.map(a=>{
+  const activeCount=accounts.filter(x=>x.account_type===a.account_type&&x.is_active).length;
+  const canDelete=Number(a.linked_count)===0&&(!a.is_active||activeCount>1);
+  const actions='<button data-account-edit="'+a.id+'">Editar</button>'+
+   (canDelete?'<button class="danger" data-account-delete="'+a.id+'">Eliminar</button>':
+    (Number(a.linked_count)>0?'<button data-account-toggle="'+a.id+'">'+(a.is_active?'Archivar':'Reactivar')+'</button>':'<button disabled title="Debe quedar una cuenta activa de este tipo">Cuenta necesaria</button>'));
+  return '<tr><td><b>'+esc(a.name)+'</b><small>'+(a.account_type==='CASH'?'Efectivo':'Transferencias')+(a.institution_name?' · '+esc(a.institution_name):'')+'</small></td><td class="admin-money">'+money(a.balance_cents)+'</td><td>'+a.movement_count+'</td><td><span class="admin-state '+(a.is_active?'on':'off')+'">'+(a.is_active?'Activa':'Archivada')+'</span></td><td><div class="admin-actions">'+actions+'</div></td></tr>';
+ }).join('');
+ $('#adminContent').innerHTML='<section class="panel admin-panel"><div class="admin-panel-head"><div><h2>Cuentas financieras y cajas</h2><p>Las cuentas sin operaciones pueden eliminarse. Las que tienen movimientos, pagos o jornadas se archivan para conservar la historia.</p></div></div><div class="admin-table-wrap"><table><thead><tr><th>Cuenta</th><th>Saldo actual</th><th>Movimientos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="admin-empty">No hay cuentas.</td></tr>')+'</tbody></table></div></section>';
  $('#adminContent').querySelectorAll('[data-account-edit]').forEach(b=>b.onclick=()=>editAccount(Number(b.dataset.accountEdit)));
  $('#adminContent').querySelectorAll('[data-account-toggle]').forEach(b=>b.onclick=()=>toggleAccount(Number(b.dataset.accountToggle)));
-  $('#adminContent').querySelectorAll('[data-account-delete]').forEach(b=>b.onclick=()=>deleteAccount(Number(b.dataset.accountDelete)));
+ $('#adminContent').querySelectorAll('[data-account-delete]').forEach(b=>b.onclick=()=>deleteAccount(Number(b.dataset.accountDelete)));
 }
 function renderMovements(){
  const rows=movementRows.map(m=>{const manual=!m.origin_table&&m.movement_type==='OTHER'&&m.status==='POSTED';return '<tr><td>'+esc(m.movement_date)+'</td><td><b>'+esc(m.description)+'</b><small>'+esc(m.account_name)+' · '+esc(m.movement_type)+'</small></td><td>'+(m.direction==='IN'?'Entrada':'Salida')+'</td><td class="admin-money">'+(m.direction==='IN'?'+':'−')+money(m.amount_cents)+'</td><td><span class="admin-state '+(m.status==='POSTED'?'on':'off')+'">'+(m.status==='POSTED'?'Contabilizado':'Anulado')+'</span></td><td>'+(manual?'<div class="admin-actions">'+(m.status==='POSTED'?'<button data-movement-edit="'+m.id+'">Editar</button>':'')+'<button class="danger" data-movement-delete="'+m.id+'">Eliminar</button></div>':'<small class="admin-protected">Vinculado a '+esc(m.origin_table||m.movement_type)+' · se gestiona desde su origen</small>')+'</td></tr>';}).join('');
