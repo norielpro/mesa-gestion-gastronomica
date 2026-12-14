@@ -65,9 +65,10 @@ function renderInventory(){
   $('#adminContent').querySelectorAll('[data-item-delete]').forEach(b=>b.onclick=()=>deleteInventoryItem(Number(b.dataset.itemDelete)));
 }
 function renderSessions(){
- const rows=sessions.map(s=>'<tr><td><b>'+esc(s.session_number)+'</b><small>'+esc(s.account_name)+'</small></td><td>'+esc(s.opened_at)+'</td><td>'+(s.closed_at?esc(s.closed_at):'—')+'</td><td>'+money(s.opening_cash_cents)+'</td><td>'+(s.closing_cash_cents==null?'—':money(s.closing_cash_cents))+'</td><td><span class="admin-state '+(s.status==='OPEN'?'on':'off')+'">'+(s.status==='OPEN'?'Abierta':'Cerrada')+'</span></td><td>'+(s.status==='OPEN'?'<button data-session-close="'+s.id+'">Cerrar jornada</button>':(Number(s.sales_count)===0&&Number(s.movement_count)===0?'<button class="danger" data-session-delete="'+s.id+'">Eliminar caja vacía</button>':'<small class="admin-protected">Historial protegido · '+s.sales_count+' ventas · '+s.movement_count+' movimientos</small>'))+'</td></tr>').join('');
+ const rows=sessions.map(s=>'<tr><td><b>'+esc(s.session_number)+'</b><small>'+esc(s.account_name)+'</small></td><td>'+esc(s.opened_at)+'</td><td>'+(s.closed_at?esc(s.closed_at):'—')+'</td><td>'+money(s.opening_cash_cents)+'</td><td>'+(s.closing_cash_cents==null?'—':money(s.closing_cash_cents))+'</td><td><span class="admin-state '+(s.status==='OPEN'?'on':'off')+'">'+(s.status==='OPEN'?'Abierta':'Cerrada')+'</span></td><td>'+(s.status==='OPEN'?'<button data-session-close="'+s.id+'">Cerrar jornada</button>':'<div class="admin-actions"><button data-session-edit="'+s.id+'">Editar arqueo</button>'+(Number(s.sales_count)===0&&Number(s.movement_count)===0?'<button class="danger" data-session-delete="'+s.id+'">Eliminar caja vacía</button>':'<small class="admin-protected">Historial protegido · '+s.sales_count+' ventas · '+s.movement_count+' movimientos</small>')+'</div>')+'</td></tr>').join('');
  $('#adminContent').innerHTML='<section class="panel admin-panel"><div class="admin-panel-head"><div><h2>Jornadas y arqueos de caja</h2><p>Las jornadas cerradas con operaciones se conservan como evidencia contable. Las jornadas vacías pueden eliminarse; las abiertas se cierran con arqueo.</p></div></div><div class="admin-table-wrap"><table><thead><tr><th>Jornada</th><th>Apertura</th><th>Cierre</th><th>Fondo inicial</th><th>Efectivo contado</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="admin-empty">No hay jornadas.</td></tr>')+'</tbody></table></div></section>';
  $('#adminContent').querySelectorAll('[data-session-close]').forEach(b=>b.onclick=()=>closeSession(Number(b.dataset.sessionClose)));
+  $('#adminContent').querySelectorAll('[data-session-edit]').forEach(b=>b.onclick=()=>editSession(Number(b.dataset.sessionEdit)));
   $('#adminContent').querySelectorAll('[data-session-delete]').forEach(b=>b.onclick=()=>deleteSession(Number(b.dataset.sessionDelete)));
 }
 function renderTab(){if(tab==='accounts')renderAccounts();else if(tab==='movements')renderMovements();else if(tab==='expenses')renderExpenses();else if(tab==='inventory')renderInventory();else renderSessions();}
@@ -142,6 +143,26 @@ async function toggleItem(id){
  const i=items.find(x=>Number(x.id)===id);if(!i)return;const next=i.is_active?false:true;
  if(!confirm((next?'¿Reactivar':'¿Archivar')+' "'+i.name+'"? El Kardex, las ventas y las fotografías se conservarán.'))return;
  try{await updateInventoryItem({id,sku:i.sku,name:i.name,description:i.description,categoryId:i.category_id,unitId:i.unit_id,itemType:i.item_type,minimumStock:i.minimum_stock,salePrice:i.sale_price_cents/100,notes:i.notes,isActive:next});await refresh();}catch(e){alert(e.message);}
+}
+function editSession(id){
+ const session=sessions.find(x=>Number(x.id)===id);if(!session||session.status!=='CLOSED')return;
+ modal('Editar arqueo de caja · '+esc(session.session_number),'<form id="adminSessionEditForm"><div class="admin-two"><label>Fondo inicial (CUP)<input name="opening" type="number" min="0" step=".01" value="'+(Number(session.opening_cash_cents)/100).toFixed(2)+'" required></label><label>Efectivo contado al cierre (CUP)<input name="closing" type="number" min="0" step=".01" value="'+(Number(session.closing_cash_cents||0)/100).toFixed(2)+'" required></label></div><label>Observaciones<input name="notes" maxlength="250" value="'+esc(session.notes||'')+'"></label><label>Motivo de la corrección (obligatorio)<input name="reason" minlength="5" maxlength="200" required placeholder="Explica por qué corriges el arqueo"></label><p class="admin-form-note">El efectivo esperado y la diferencia se recalcularán usando los movimientos reales de esta jornada. La corrección quedará en auditoría.</p><div id="adminFormMessage" class="admin-form-message"></div><footer><button type="button" class="secondary-btn" id="adminCancel">Cancelar</button><button class="primary-btn">Guardar corrección</button></footer></form>');
+ $('#adminCancel').onclick=closeModal;
+ $('#adminSessionEditForm').onsubmit=async e=>{
+  e.preventDefault();const f=new FormData(e.currentTarget),opening=Math.round(Number(f.get('opening'))*100),closing=Math.round(Number(f.get('closing'))*100),reason=String(f.get('reason')||'').trim();
+  try{
+   if(!Number.isSafeInteger(opening)||opening<0||!Number.isSafeInteger(closing)||closing<0)throw Error('Introduce importes válidos, iguales o mayores que cero.');
+   if(reason.length<5)throw Error('Explica el motivo de la corrección (mínimo 5 caracteres).');
+   const db=await database();
+   const net=await db.select("SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN amount_cents ELSE -amount_cents END),0) net_cents FROM financial_movements WHERE account_id=$1 AND status='POSTED' AND created_at>=$2 AND created_at<= $3",[session.account_id,session.opened_at,session.closed_at]);
+   const expected=opening+Number(net[0]?.net_cents||0),difference=closing-expected,notes=String(f.get('notes')||'').trim()||null;
+   const old={opening_cash_cents:session.opening_cash_cents,closing_cash_cents:session.closing_cash_cents,expected_cash_cents:session.expected_cash_cents,difference_cents:session.difference_cents,notes:session.notes};
+   const next={opening_cash_cents:opening,closing_cash_cents:closing,expected_cash_cents:expected,difference_cents:difference,notes};
+   await db.execute("UPDATE cash_register_sessions SET opening_cash_cents=$1,closing_cash_cents=$2,expected_cash_cents=$3,difference_cents=$4,notes=$5 WHERE id=$6 AND status='CLOSED'",[opening,closing,expected,difference,notes,id]);
+   await audit(db,'cash_register_sessions',id,'UPDATE',old,next,'Corrección de arqueo por administrador: '+reason);
+   closeModal();await refresh();
+  }catch(err){$('#adminFormMessage').textContent=err.message;}
+ };
 }
 async function deleteSession(id){
  const session=sessions.find(x=>Number(x.id)===id);if(!session||session.status!=='CLOSED')return;
