@@ -110,8 +110,8 @@ function bind(){
  document.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.adminTab;document.querySelectorAll('[data-admin-tab]').forEach(x=>x.classList.toggle('active',x===b));renderTab();});
 }
 async function render(){
- if((location.hash.replace(/^#\\/?/,'').split('/')[0]||'dashboard')!=='administracion')return;
+ if((location.hash.replace('#/','').split('/')[0]||'dashboard')!=='administracion')return;
  const host=$('#pageContent');if(!host)return;host.innerHTML=shell();bind();await refresh();
 }
 window.addEventListener('app:route-rendered',e=>{if(e.detail?.key==='administracion')render();});
-if((location.hash.replace(/^#\\/?/,'').split('/')[0]||'dashboard')==='administracion')render();
+if((location.hash.replace('#/','').split('/')[0]||'dashboard')==='administracion')render();
