@@ -740,16 +740,30 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
 
     let result: Result<Value, String> = async {
         if let Some(row) = sqlx::query(
-            "SELECT r.seller_id,s.sale_number,s.total_cents,COALESCE((SELECT SUM(amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) AS paid_cents \
+            "SELECT r.seller_id,s.id,s.sale_number,s.total_cents,s.area_name_snapshot,s.sold_at,COALESCE((SELECT SUM(amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) AS paid_cents \
              FROM lan_sale_requests r JOIN sales s ON s.id=r.sale_id WHERE r.request_id=?"
         ).bind(request_id.as_str()).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())? {
             let owner: i64 = row.get("seller_id");
             if owner != session.user_id {
                 return Err("Este identificador de solicitud ya fue utilizado.".into());
             }
+            let sale_id: i64 = row.get("id");
+            let item_rows = sqlx::query("SELECT item_name_snapshot,quantity,unit_price_cents,line_total_cents FROM sale_items WHERE sale_id=? ORDER BY id")
+                .bind(sale_id).fetch_all(&mut *conn).await.map_err(|e| e.to_string())?;
+            let items: Vec<Value> = item_rows.into_iter().map(|item| json!({
+                "name":item.get::<String,_>("item_name_snapshot"),
+                "quantity":item.get::<f64,_>("quantity"),
+                "unit_price_cents":item.get::<i64,_>("unit_price_cents"),
+                "line_total_cents":item.get::<i64,_>("line_total_cents")
+            })).collect();
+            let payment_method: Option<String> = sqlx::query_scalar("SELECT payment_method FROM sale_payments WHERE sale_id=? AND status='POSTED' ORDER BY id LIMIT 1")
+                .bind(sale_id).fetch_optional(&mut *conn).await.map_err(|e| e.to_string())?;
             return Ok(json!({
-                "ok":true,"duplicate":true,"sale_number":row.get::<String,_>("sale_number"),
-                "total_cents":row.get::<i64,_>("total_cents"),"paid_cents":row.get::<i64,_>("paid_cents")
+                "ok":true,"duplicate":true,"sale_id":sale_id,"sale_number":row.get::<String,_>("sale_number"),
+                "total_cents":row.get::<i64,_>("total_cents"),"paid_cents":row.get::<i64,_>("paid_cents"),
+                "area_name":row.get::<String,_>("area_name_snapshot"),"sold_at":row.get::<String,_>("sold_at"),
+                "payment_method":payment_method,"items":items,
+                "seller":{"id":session.user_id,"full_name":session.full_name}
             }));
         }
 
@@ -912,11 +926,16 @@ async fn api_create_sale(body: &[u8], state: &LanAppState, session: SellerSessio
             .bind(request_id.as_str()).bind(session.user_id).bind(sale_id)
             .execute(&mut *conn).await.map_err(|e| e.to_string())?;
 
+        let receipt_items: Vec<Value> = lines.iter().map(|(product_id,name,quantity,price,_cost,line_total)| json!({
+            "product_id":product_id,"name":name,"quantity":quantity,
+            "unit_price_cents":price,"line_total_cents":line_total
+        })).collect();
         Ok(json!({
             "ok":true,"duplicate":false,"sale_id":sale_id,"sale_number":sale_number,
             "total_cents":total,"paid_cents":input.paid_amount_cents,
             "discount_cents":discount_cents,"tax_cents":tax,"area_name":area_name,
-            "balance_cents":total-input.paid_amount_cents,
+            "balance_cents":total-input.paid_amount_cents,"sold_at":sold_at,
+            "payment_method":input.payment_method,"items":receipt_items,
             "seller":{"id":session.user_id,"full_name":session.full_name}
         }))
     }.await;
@@ -1013,7 +1032,12 @@ async function loadSellerSummary(){try{const data=await api('/api/seller/summary
 async function loadCatalog(){try{const data=await api('/api/catalog');products=data.items||[];for(const [id,qty] of [...cart]){const p=products.find(x=>x.id===id);if(!p||Number(p.stock)<=0)cart.delete(id);else if(qty>Number(p.stock))cart.set(id,Number(p.stock));}renderFilters();renderProducts();renderCart();$('catalogState').textContent='Catálogo sincronizado con la computadora. Las ventas se registran directamente en su base de datos.';}catch(error){$('catalogState').textContent='No se pudo actualizar el catálogo: '+error.message;}}
 $('paidAmount').addEventListener('input',()=>{$('paidAmount').dataset.edited='1';});
 function showSaleMessage(message,ok){$('saleMessage').innerHTML='<div class="'+(ok?'success':'error')+'">'+esc(message)+'</div>';}
-function showSaleSuccess(result){const balance=Number(result.balance_cents??(result.total_cents-result.paid_cents));$('saleSuccessDetails').innerHTML='<p>Comprobante: <b>'+esc(result.sale_number)+'</b></p><div class="sale-success-total">'+money(result.total_cents)+'</div><p>Cobrado: <b>'+money(result.paid_cents)+'</b><br>Pendiente: <b>'+money(balance)+'</b></p><div class="success">La venta quedó guardada en la base de datos de la computadora.</div>';$('saleSuccessModal').hidden=false;}
+function showSaleSuccess(result){
+ const balance=Number(result.balance_cents??(result.total_cents-result.paid_cents));
+ const items=(result.items||[]).map(item=>'<div class="cart-line"><div><div class="cart-name">'+esc(item.name)+' × '+Number(item.quantity).toLocaleString('es-CU')+'</div><div class="cart-price">'+money(item.unit_price_cents)+' por unidad</div></div><b>'+money(item.line_total_cents)+'</b></div>').join('');
+ $('saleSuccessDetails').innerHTML='<p>Comprobante: <b>'+esc(result.sale_number)+'</b></p><p>Vendedor: <b>'+esc(result.seller?.full_name||seller?.full_name||'')+'</b><br>Área: <b>'+esc(result.area_name||'')+'</b></p>'+items+'<div class="sale-success-total">'+money(result.total_cents)+'</div><p>Cobrado: <b>'+money(result.paid_cents)+'</b><br>Pendiente: <b>'+money(balance)+'</b><br>Forma de cobro: <b>'+(result.payment_method==='CASH'?'Efectivo':'Transferencia')+'</b></p><div class="success">La venta quedó guardada en la base de datos de la computadora.</div>';
+ $('saleSuccessModal').hidden=false;
+}
 $('confirmSale').addEventListener('click',async()=>{if(submitting||!cart.size||pendingBlocked)return;if(!cashStatus.open){await refreshCashStatus();return;}if(!pendingSale){const totals=calculateCart(),total=totals.total,paid=Math.round(Number($('paidAmount').value)*100);if(!totals.areaId){showSaleMessage('Selecciona el área donde se realizó esta venta.',false);return;}if(!Number.isSafeInteger(paid)||paid<=0||paid>total){showSaleMessage('El importe recibido debe ser mayor que cero y no superar el total.',false);return;}pendingSale={request_id:newRequestId(),seller_id:seller.id,items:[...cart].map(([product_id,quantity])=>({product_id,quantity})),payment_method:$('paymentMethod').value,paid_amount_cents:paid,reference:$('reference').value.trim()||null,area_id:totals.areaId,discount_rule_id:totals.rule?.id??null};localStorage.setItem('mc_pending_sale',JSON.stringify(pendingSale));$('saleArea').disabled=true;$('salePromotion').disabled=true;$('paymentMethod').disabled=true;$('paidAmount').disabled=true;$('reference').disabled=true;}submitting=true;$('confirmSale').disabled=true;$('confirmSale').textContent='Guardando venta…';try{const result=await api('/api/sales',{method:'POST',body:JSON.stringify(buildSaleRequest(pendingSale))});const balance=Number(result.balance_cents??(result.total_cents-result.paid_cents));showSaleMessage('Venta '+result.sale_number+' registrada correctamente.',true);showSaleSuccess(result);cart.clear();pendingSale=null;localStorage.removeItem('mc_pending_sale');$('saleArea').disabled=false;$('salePromotion').disabled=false;$('paymentMethod').disabled=false;$('paidAmount').disabled=false;$('reference').disabled=false;$('reference').value='';$('paidAmount').dataset.edited='';await loadCatalog();await loadSellerSummary();renderCart();}catch(error){if(/caja está cerrada|jornada no ha comenzado|abrir la caja/i.test(error.message||''))await refreshCashStatus();if(error.status===400||error.status===422){pendingSale=null;localStorage.removeItem('mc_pending_sale');$('saleArea').disabled=false;$('salePromotion').disabled=false;$('paymentMethod').disabled=false;$('paidAmount').disabled=false;$('reference').disabled=false;}showSaleMessage(error.message+(pendingSale?' Puedes volver a intentar sin duplicar la venta.':' Revisa el pedido y vuelve a confirmarlo.'),false);}finally{submitting=false;$('confirmSale').textContent=pendingSale?'Reintentar registro':'Confirmar venta';$('confirmSale').disabled=cart.size===0||!cashStatus.open||pendingBlocked; }});
 async function boot(){if(!token){showLogin();return;}try{const data=await api('/api/me');seller=data.seller;await restorePending();showPos();await loadCommercial();await refreshCashStatus();if(pendingSale){$('saleArea').value=String(pendingSale.area_id||commercial.areas[0]?.id||'');pendingSale.area_id=Number($('saleArea').value)||null;$('salePromotion').value=String(pendingSale.discount_rule_id||'');pendingSale.payment_method=pendingSale.payment_method==='CASH'?'CASH':'BANK_TRANSFER';$('paymentMethod').value=pendingSale.payment_method;$('paidAmount').value=(Number(pendingSale.paid_amount_cents||0)/100).toFixed(2);$('paidAmount').dataset.edited='1';$('reference').value=pendingSale.reference||'';renderPromotionOptions();localStorage.setItem('mc_pending_sale',JSON.stringify(pendingSale));}await loadCatalog();await loadSellerSummary();renderCart();if(pendingSale){$('saleArea').disabled=true;$('salePromotion').disabled=true;$('paymentMethod').disabled=true;$('paidAmount').disabled=true;$('reference').disabled=true;$('confirmSale').textContent='Reintentar registro';}if(pendingBlocked)showSaleMessage('Hay una venta pendiente de otro usuario en este teléfono. Cierra sesión e inicia con el vendedor que la comenzó.',false);else if(pendingSale)showSaleMessage('Hay una venta pendiente de confirmación. Pulsa Reintentar registro para consultar su resultado sin duplicarla.',false);}catch{logout(false);}}
 $('refreshCashGate').addEventListener('click',()=>refreshCashStatus());$('closeSaleSuccess').addEventListener('click',()=>$('saleSuccessModal').hidden=true);
