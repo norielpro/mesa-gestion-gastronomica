@@ -18,15 +18,15 @@ function shell(){return heading()+tabs()+'<div id="adminContent"><div class="adm
 async function loadBase(){
  const db=await database();
  [accounts,categories,inventoryCategories,units,items,movementRows,sessions]=await Promise.all([
-  db.select("SELECT a.*,a.opening_balance_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END) FROM financial_movements m WHERE m.account_id=a.id AND m.status='POSTED'),0) balance_cents,(SELECT COUNT(*) FROM financial_movements m WHERE m.account_id=a.id) movement_count,
+  db.select(`SELECT a.*,a.opening_balance_cents+COALESCE((SELECT SUM(CASE m.direction WHEN 'IN' THEN m.amount_cents ELSE -m.amount_cents END) FROM financial_movements m WHERE m.account_id=a.id AND m.status='POSTED'),0) balance_cents,(SELECT COUNT(*) FROM financial_movements m WHERE m.account_id=a.id) movement_count,
    ((SELECT COUNT(*) FROM financial_movements m WHERE m.account_id=a.id)+(SELECT COUNT(*) FROM sale_payments p WHERE p.account_id=a.id)+(SELECT COUNT(*) FROM expenses e WHERE e.account_id=a.id)+(SELECT COUNT(*) FROM financial_transfers t WHERE t.source_account_id=a.id OR t.destination_account_id=a.id)+(SELECT COUNT(*) FROM cash_register_sessions c WHERE c.account_id=a.id)+(SELECT COUNT(*) FROM liability_payments lp WHERE lp.account_id=a.id)) linked_count
-   FROM financial_accounts a ORDER BY a.account_type,a.is_active DESC,a.name"),
+   FROM financial_accounts a ORDER BY a.account_type,a.is_active DESC,a.name`),
   listExpenseCategories(),listInventoryCategories(),listUnits(),listInventoryItems({activeOnly:false}),
   db.select("SELECT m.*,a.name account_name,a.account_type FROM financial_movements m JOIN financial_accounts a ON a.id=m.account_id ORDER BY m.movement_date DESC,m.id DESC LIMIT 500"),
-  db.select("SELECT s.*,a.name account_name,
+  db.select(`SELECT s.*,a.name account_name,
    (SELECT COUNT(*) FROM sales v WHERE v.status='COMPLETED' AND v.sold_at>=s.opened_at AND v.sold_at<=COALESCE(s.closed_at,'9999')) sales_count,
    (SELECT COUNT(*) FROM financial_movements m WHERE m.account_id=s.account_id AND m.created_at>=s.opened_at AND m.created_at<=COALESCE(s.closed_at,'9999')) movement_count
-   FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id ORDER BY s.id DESC LIMIT 250")
+   FROM cash_register_sessions s JOIN financial_accounts a ON a.id=s.account_id ORDER BY s.id DESC LIMIT 250`)
  ]);
  expenseRows=await listExpenses({status:'ALL'});
 }
