@@ -117,6 +117,7 @@ export async function updateExpense({id,categoryId,accountId,description,amount,
  if(!cat.length)throw Error('El concepto seleccionado no está activo.');
  if(!account.length)throw Error('La cuenta seleccionada no está activa.');
  await x.execute("UPDATE expenses SET category_id=$1,account_id=$2,description=$3,amount_cents=$4,expense_date=$5,document_reference=$6,updated_at=CURRENT_TIMESTAMP WHERE id=$7 AND status='POSTED'",[categoryId,accountId,desc,value,day,String(reference||'').trim()||null,id]);
+ await x.execute("UPDATE financial_movements SET description=$1,reference_number=$2,movement_date=$3,account_id=$4,amount_cents=$5 WHERE origin_table='expenses' AND origin_id=$6 AND status='POSTED'",[desc,String(reference||'').trim()||null,day,accountId,value,id]);
 }
 export async function cancelExpense(id){
  const x=await db();
