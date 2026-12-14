@@ -101,6 +101,23 @@ export async function createExpense({categoryId,accountId,description,amount,dat
  VALUES($1,$2,$3,$4,$5,$6,$7,'POSTED',0)`,[number,categoryId,accountId,desc,value,day,String(reference||'').trim()||null]);
  return {id:result.lastInsertId,number};
 }
+export async function updateExpense({id,categoryId,accountId,description,amount,date,reference}){
+ const x=await db(),value=cents(amount),desc=String(description||'').trim(),day=String(date||'');
+ if(!id)throw Error('No se identificó el gasto.');
+ if(!categoryId)throw Error('Selecciona un concepto de gasto.');
+ if(!accountId)throw Error('Selecciona la cuenta de pago.');
+ if(value<=0||!Number.isSafeInteger(value))throw Error('El importe debe ser mayor que cero.');
+ if(!desc)throw Error('Escribe la descripción del gasto.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||Number.isNaN(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)throw Error('La fecha del gasto no es válida.');
+ const current=await x.select("SELECT id,status FROM expenses WHERE id=$1",[id]);
+ if(!current.length)throw Error('No se encontró el gasto.');
+ if(current[0].status!=='POSTED')throw Error('Solo se pueden editar gastos contabilizados.');
+ const cat=await x.select('SELECT id FROM expense_categories WHERE id=$1 AND is_active=1',[categoryId]);
+ const account=await x.select('SELECT id FROM financial_accounts WHERE id=$1 AND is_active=1',[accountId]);
+ if(!cat.length)throw Error('El concepto seleccionado no está activo.');
+ if(!account.length)throw Error('La cuenta seleccionada no está activa.');
+ await x.execute("UPDATE expenses SET category_id=$1,account_id=$2,description=$3,amount_cents=$4,expense_date=$5,document_reference=$6,updated_at=CURRENT_TIMESTAMP WHERE id=$7 AND status='POSTED'",[categoryId,accountId,desc,value,day,String(reference||'').trim()||null,id]);
+}
 export async function cancelExpense(id){
  const x=await db();
  const rows=await x.select("SELECT id,status FROM expenses WHERE id=$1",[id]);
