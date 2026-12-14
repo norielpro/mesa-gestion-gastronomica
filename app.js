@@ -18,7 +18,9 @@ const routes = {
   reportes: { title: 'Reportes', heading: 'Reportes', description: 'Informes diarios, semanales, mensuales y anuales.', phase: 11, icon: '▧' },
   configuracion: { title: 'Configuración', heading: 'Configuración', description: 'Información y preferencias generales de MenuCraft.', phase: 5, icon: '⚙' },
   comercial: { title: 'Configuración comercial', heading: 'Configuración comercial', description: 'Áreas, impuestos y descuentos.', phase: 7, icon: '％' },
-  red: { title: 'Wi-Fi y vendedores', heading: 'Wi-Fi y vendedores', description: 'Conecta teléfonos, consulta la dirección de esta computadora y administra los códigos QR.', phase: 5, icon: '📶' }
+  red: { title: 'Wi-Fi y vendedores', heading: 'Wi-Fi y vendedores', description: 'Conecta teléfonos, consulta la dirección de esta computadora y administra los códigos QR.', phase: 5, icon: '📶' },
+  vendedores: { title: 'Vendedores', heading: 'Ventas por vendedor', description: 'Consulta el rendimiento, los comprobantes y los productos vendidos por cada vendedor.', phase: 12, icon: '♙' },
+  administracion: { title: 'Administración', heading: 'Administración de datos', description: 'Control de cuentas, movimientos, gastos, inventario y jornadas de caja.', phase: 12, icon: '⚙' }
 };
 const page = document.getElementById('pageContent');
 const crumb = document.getElementById('crumb');
