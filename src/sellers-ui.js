@@ -21,9 +21,9 @@ async function load(){
   db.select("SELECT s.id,s.sale_number,s.sold_at,s.total_cents,COALESCE((SELECT SUM(p.amount_cents) FROM sale_payments p WHERE p.sale_id=s.id AND p.status='POSTED'),0) paid_cents,(SELECT COUNT(*) FROM sale_items i WHERE i.sale_id=s.id) lines,COALESCE(s.area_name_snapshot,'General') area_name,u.id seller_id,u.full_name seller_name FROM sales s JOIN users u ON u.id=s.created_by AND u.role='CASHIER' WHERE "+filter+" ORDER BY s.id DESC LIMIT 1000",args)
  ]);
  const sel=$('#sellerFilter'),old=sellerId;sel.innerHTML='<option value="">Todos los vendedores</option>'+sellers.map(s=>'<option value="'+s.id+'">'+esc(s.full_name)+(s.is_active?'':' · Inactivo')+'</option>').join('');sel.value=old;
- render();
+ renderReport();
 }
-function render(){
+function renderReport(){
  const count=sales.length,total=sales.reduce((n,s)=>n+Number(s.total_cents),0),paid=sales.reduce((n,s)=>n+Number(s.paid_cents),0);
  const cards=summary.map(s=>'<article class="seller-performance-card"><div><b>'+esc(s.full_name)+'</b><small>@'+esc(s.username)+' · '+(s.is_active?'Activo':'Inactivo')+'</small></div><strong>'+money(s.total_cents)+'</strong><span>'+s.sale_count+' ventas · Cobrado '+money(s.paid_cents)+'</span><button type="button" data-seller-card="'+s.seller_id+'">Ver sus ventas →</button></article>').join('');
  const rows=sales.map(s=>'<tr><td><b>'+esc(s.sale_number)+'</b><small>'+esc(s.sold_at)+'</small></td><td>'+esc(s.seller_name)+'</td><td>'+esc(s.area_name)+'</td><td>'+s.lines+'</td><td class="seller-amount">'+money(s.total_cents)+'</td><td>'+money(s.paid_cents)+'</td><td><button class="seller-detail-btn" data-sale-detail="'+s.id+'">Ver detalle</button></td></tr>').join('');
