@@ -41,6 +41,6 @@ async function showSale(id){
  }catch(e){showError(e.message);}
 }
 function showError(e){$('#sellerReportContent').innerHTML='<div class="seller-report-error">'+esc(e?.message||e)+'</div>';}
-async function render(){if((location.hash.replace(/^#\\/?/,'').split('/')[0]||'dashboard')!=='vendedores')return;const host=$('#pageContent');if(!host)return;host.innerHTML=page();$('#sellerApply').onclick=()=>load().catch(showError);$('#sellerReportRefresh').onclick=()=>load().catch(showError);$('#sellerFrom').onchange=()=>load().catch(showError);$('#sellerTo').onchange=()=>load().catch(showError);await load().catch(showError);}
+async function render(){if((location.hash.replace('#/','').split('/')[0]||'dashboard')!=='vendedores')return;const host=$('#pageContent');if(!host)return;host.innerHTML=page();$('#sellerApply').onclick=()=>load().catch(showError);$('#sellerReportRefresh').onclick=()=>load().catch(showError);$('#sellerFrom').onchange=()=>load().catch(showError);$('#sellerTo').onchange=()=>load().catch(showError);await load().catch(showError);}
 window.addEventListener('app:route-rendered',e=>{if(e.detail?.key==='vendedores')render();});
-if((location.hash.replace(/^#\\/?/,'').split('/')[0]||'dashboard')==='vendedores')render();
+if((location.hash.replace('#/','').split('/')[0]||'dashboard')==='vendedores')render();
