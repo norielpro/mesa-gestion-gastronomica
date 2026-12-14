@@ -15,7 +15,7 @@ jobs:
       - name: Descargar instaladores de la compilación
         uses: actions/download-artifact@v8
         with:
-          name: Contabilidad-MenuCraft-Windows-0.9.2
+          name: Contabilidad-MenuCraft-Windows-0.9.3
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -39,14 +39,14 @@ jobs:
           EXE: ${{ steps.installers.outputs.exe }}
           MSI: ${{ steps.installers.outputs.msi }}
         run: |
-          if gh release view v0.9.2 >/dev/null 2>&1; then
-            gh release edit v0.9.2 \
-              --title "Contabilidad MenuCraft 0.9.2" \
-              --notes "Contabilidad MenuCraft 0.9.2 para Windows. Incluye EXE y MSI. Novedades: existencias visibles en el catálogo y la carta; notificación modal en PC al recibir ventas desde teléfonos; corrección de fotos en la carta de escritorio con almacenamiento SQLite preservado y rutas móviles intactas; áreas, impuestos y promociones configurables; ventas LAN registradas en SQLite. Hecho por Noriel Morales."
-            gh release upload v0.9.2 "$EXE" "$MSI" --clobber
+          if gh release view v0.9.3 >/dev/null 2>&1; then
+            gh release edit v0.9.3 \
+              --title "Contabilidad MenuCraft 0.9.3" \
+              --notes "Contabilidad MenuCraft 0.9.3 para Windows. Incluye EXE y MSI. Novedades: panel de administración para editar y archivar cuentas/cajas, movimientos manuales, gastos y productos de inventario; cierre administrativo de jornadas con arqueo y motivo; vista de Vendedores con ventas, totales, productos y pagos por persona; historial contable y Kardex preservados mediante anulaciones y bajas lógicas. Mantiene las funciones de la versión 0.9.2. Hecho por Noriel Morales."
+            gh release upload v0.9.3 "$EXE" "$MSI" --clobber
           else
-            gh release create v0.9.2 "$EXE" "$MSI" \
-              --title "Contabilidad MenuCraft 0.9.2" \
-              --notes "Contabilidad MenuCraft 0.9.2 para Windows. Incluye EXE y MSI. Novedades: existencias visibles en el catálogo y la carta; notificación modal en PC al recibir ventas desde teléfonos; corrección de fotos en la carta de escritorio con almacenamiento SQLite preservado y rutas móviles intactas; áreas, impuestos y promociones configurables; ventas LAN registradas en SQLite. Hecho por Noriel Morales." \
+            gh release create v0.9.3 "$EXE" "$MSI" \
+              --title "Contabilidad MenuCraft 0.9.3" \
+              --notes "Contabilidad MenuCraft 0.9.3 para Windows. Incluye EXE y MSI. Novedades: existencias visibles en el catálogo y la carta; notificación modal en PC al recibir ventas desde teléfonos; corrección de fotos en la carta de escritorio con almacenamiento SQLite preservado y rutas móviles intactas; áreas, impuestos y promociones configurables; ventas LAN registradas en SQLite. Hecho por Noriel Morales." \
               --target "$TARGET_SHA"
           fi
