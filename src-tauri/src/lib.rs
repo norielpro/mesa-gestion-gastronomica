@@ -1,5 +1,6 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 mod lan_server;
+mod licensing;
 
 use std::{fs, sync::{Arc, RwLock}, thread, time::{Duration, SystemTime, UNIX_EPOCH}};
 use tauri::Manager;
@@ -70,6 +71,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            // Sin licencia válida no se inicia el servidor LAN ni los respaldos.
+            if !licensing::is_licensed(&app.handle()) {
+                return Ok(());
+            }
             // Reutiliza el mismo pool SQLite que administra tauri-plugin-sql.
             // No se crea una segunda base ni se adivina la ruta del archivo.
             let instances = app.state::<DbInstances>();
@@ -102,6 +107,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_license_status,
+            get_license_request,
+            activate_license,
             get_lan_server_info,
             set_lan_catalog,
             create_lan_seller,
@@ -255,5 +263,24 @@ async fn save_inventory_item_image(
     if result.rows_affected() == 0 {
         return Err("No se encontró el producto seleccionado.".into());
     }
+    Ok(())
+}
+
+
+#[tauri::command]
+fn get_license_status(app: tauri::AppHandle) -> licensing::LicenseStatus {
+    licensing::license_status(&app)
+}
+
+#[tauri::command]
+fn get_license_request() -> Result<String, String> {
+    licensing::license_request()
+}
+
+#[tauri::command]
+fn activate_license(license_json: String, app: tauri::AppHandle) -> Result<(), String> {
+    licensing::activate_license(&app, &license_json)?;
+    // El siguiente arranque inicializa también el servidor LAN y los respaldos.
+    app.exit(0);
     Ok(())
 }
