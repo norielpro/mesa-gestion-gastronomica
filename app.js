@@ -25,6 +25,7 @@ const routes = {
 const page = document.getElementById('pageContent');
 const crumb = document.getElementById('crumb');
 const sidebar = document.getElementById('sidebar');
+let menuCraftLicenseReady = !window.__TAURI_INTERNALS__;
 
 function dashboardView() {
   return `
@@ -169,6 +170,7 @@ function moduleView(key, item) {
 function applyRestaurantName(name) { const value=String(name||'').trim()||'Mi restaurante'; const workspace=document.querySelector('.workspace strong'); if(workspace)workspace.textContent=value; const top=document.getElementById('topRestaurantName'); if(top)top.textContent=value; document.title=value+' · Contabilidad MenuCraft'; }
 async function bindConfiguration(){const form=document.getElementById('restaurantProfileForm');if(!form)return;const message=document.getElementById('restaurantProfileMessage');try{const state=await initializeDatabase();if(!state.available){message.textContent='Abre la aplicación de escritorio para editar los datos del restaurante.';return;}const profile=state.profile||{};for(const key of ['business_name','legal_name','phone','address'])form.elements[key].value=profile[key]||'';applyRestaurantName(profile.business_name);}catch(error){message.textContent=error.message;return;}form.addEventListener('submit',async event=>{event.preventDefault();const button=form.querySelector('[type=submit]'),data=new FormData(form),name=String(data.get('business_name')||'').trim();if(!name){message.textContent='Escribe el nombre del restaurante.';return;}button.disabled=true;message.textContent='Guardando…';try{const state=await initializeDatabase();await state.db.execute("UPDATE business_profile SET business_name=$1,legal_name=$2,phone=$3,address=$4,updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=1",[name,String(data.get('legal_name')||'').trim()||null,String(data.get('phone')||'').trim()||null,String(data.get('address')||'').trim()||null]);applyRestaurantName(name);message.textContent='Datos del restaurante guardados correctamente.';}catch(error){message.textContent=error.message||'No se pudieron guardar los datos.';}finally{button.disabled=false;}});}
 function render() {
+  if (!menuCraftLicenseReady) return;
   const key = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   const item = routes[key] || routes.dashboard;
   // Cada cambio de módulo comienza arriba; el scroll vive en este único contenedor.
@@ -270,6 +272,7 @@ async function bootMenuCraft() {
       return;
     }
   }
+  menuCraftLicenseReady = true;
   render();
   const databaseStatus = document.getElementById('databaseStatus');
   initializeDatabase().then(result => {
