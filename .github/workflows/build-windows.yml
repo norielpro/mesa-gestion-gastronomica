@@ -1,5 +1,5 @@
 name: Build Contabilidad MenuCraft para Windows
-# Build 0.9.4: eliminación segura, trazabilidad contable y ventas por vendedor antes de 1.0
+# Genera dos variantes: ligera (WebView2 bootstrapper) y offline (WebView2 incluido).
 on:
   push:
     branches: [main, master]
@@ -48,14 +48,41 @@ jobs:
         run: npm install
       - name: Compilar interfaz web
         run: npm run build
-      - name: Crear instaladores de escritorio
+      - name: Preparar carpetas de instaladores
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer-output/Ligero, installer-output/Offline | Out-Null
+      - name: Crear instaladores ligeros
         run: npm run tauri:build
+      - name: Guardar instaladores ligeros
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          if (-not $exe -or -not $msi) { throw "No se generaron los instaladores ligeros EXE y MSI." }
+          Copy-Item $exe.FullName "installer-output/Ligero/MenuCraft-Ligero.exe"
+          Copy-Item $msi.FullName "installer-output/Ligero/MenuCraft-Ligero.msi"
+      - name: Crear instaladores completamente offline con WebView2
+        run: npm run tauri:build -- --config src-tauri/tauri.offline.conf.json
+      - name: Guardar instaladores offline
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "src-tauri/target/release/bundle/nsis/*.exe" | Select-Object -First 1
+          $msi = Get-ChildItem "src-tauri/target/release/bundle/msi/*.msi" | Select-Object -First 1
+          if (-not $exe -or -not $msi) { throw "No se generaron los instaladores offline EXE y MSI." }
+          Copy-Item $exe.FullName "installer-output/Offline/MenuCraft-Offline.exe"
+          Copy-Item $msi.FullName "installer-output/Offline/MenuCraft-Offline.msi"
+      - name: Verificar los cuatro instaladores
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem installer-output -Recurse -File
+          $files | Select-Object FullName, Length | Format-Table -AutoSize
+          if ($files.Count -ne 4) { throw "Se esperaban cuatro instaladores y se encontraron $($files.Count)." }
+          if (($files | Measure-Object Length -Sum).Sum -le 0) { throw "Los instaladores están vacíos." }
       - name: Publicar instaladores como artefacto
         uses: actions/upload-artifact@v7
         with:
-          name: Contabilidad-MenuCraft-Windows-0.9.4
-          path: |
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/release/bundle/nsis/*.exe
+          name: Contabilidad-MenuCraft-Windows-0.9.4-Dos-Instaladores
+          path: installer-output/**
           if-no-files-found: error
           retention-days: 30
