@@ -25,7 +25,7 @@ class LicenseManager(tk.Tk):
         self.geometry("760x720")
         self.minsize(650,620)
         self.configure(bg="#f2f6f3")
-        self.request = tk.Text(self, height=8, font=("Consolas",10), wrap="word")
+        self.request = None
         self.customer = tk.StringVar()
         self.kind = tk.StringVar(value="permanent")
         self.days = tk.StringVar(value="30")
@@ -37,7 +37,7 @@ class LicenseManager(tk.Tk):
         ttk.Label(outer,text="Generador de licencias offline",font=("Segoe UI",22,"bold")).pack(anchor="w",pady=(8,4))
         ttk.Label(outer,text="Pega la solicitud que recibiste del cliente. La licencia quedará vinculada a su PC.",wraplength=680).pack(anchor="w",pady=(0,12))
         ttk.Label(outer,text="1. Código de solicitud del cliente").pack(anchor="w")
-        self.request.pack(in_=outer,fill="x",pady=(5,12))
+        self.request = tk.Text(outer, height=8, font=("Consolas",10), wrap="word")\n        self.request.pack(fill="x",pady=(5,12))
         row=ttk.Frame(outer);row.pack(fill="x",pady=4)
         ttk.Label(row,text="Nombre del negocio / cliente").pack(side="left")
         ttk.Entry(row,textvariable=self.customer,width=42).pack(side="right",fill="x",expand=True,padx=(12,0))
