@@ -46,7 +46,7 @@ function configurationView() {
     <div class="page-heading"><div><div class="eyebrow">ADMINISTRACIÓN DEL SISTEMA</div><h1>Configuración general</h1><p>Información del entorno de trabajo y preferencias contables.</p></div></div>
     <section class="panel restaurant-profile-panel"><div class="panel-head"><div><h2>Datos del restaurante</h2><div class="panel-sub">El nombre guardado aparecerá en el encabezado del programa.</div></div></div><form id="restaurantProfileForm" class="restaurant-profile-form"><label class="field"><span>Nombre del restaurante *</span><input name="business_name" required maxlength="120" placeholder="Ej. Restaurante El Sabor"></label><label class="field"><span>Nombre legal (opcional)</span><input name="legal_name" maxlength="160"></label><label class="field"><span>Teléfono (opcional)</span><input name="phone" maxlength="40"></label><label class="field"><span>Dirección (opcional)</span><input name="address" maxlength="240"></label><div id="restaurantProfileMessage" class="seller-admin-note" role="status"></div><button class="primary-btn" type="submit">Guardar datos del restaurante</button></form></section>
     <div class="settings-overview-grid">
-      <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.9.4</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
+      <article class="panel"><div class="panel-head"><div><h2>Datos de la aplicación</h2><div class="panel-sub">Información del entorno de trabajo.</div></div></div><div class="settings-info-row"><span>Aplicación</span><strong>Contabilidad MenuCraft</strong></div><div class="settings-info-row"><span>Versión</span><strong>0.9.5</strong></div><div class="settings-info-row"><span>Modalidad</span><strong>Local · Sin nube</strong></div></article>
       <article class="panel"><div class="panel-head"><div><h2>Preferencias contables</h2><div class="panel-sub">Configuración base del sistema.</div></div></div><div class="settings-info-row"><span>Moneda de trabajo</span><strong>CUP · Peso cubano</strong></div><div class="settings-info-row"><span>Base de datos</span><strong>SQLite local</strong></div><p class="panel-sub settings-note">Los datos se conservan en la computadora principal. Mantén copias de seguridad periódicas de la base de datos.</p></article>
     </div>`;
 }
@@ -194,18 +194,96 @@ document.getElementById('menuToggle').addEventListener('click', () => sidebar.cl
 if (localStorage.getItem('mesa-theme') === 'dark') { document.body.classList.add('dark'); document.getElementById('themeToggle').textContent = '☾'; }
 const now = new Date();
 document.getElementById('today').textContent = new Intl.DateTimeFormat('es', { weekday: 'short', day: 'numeric', month: 'short' }).format(now);
-render();
-const databaseStatus = document.getElementById('databaseStatus');
-initializeDatabase().then(result => {
-  if (result.available && result.profile) applyRestaurantName(result.profile.business_name);
-  if (!databaseStatus) return;
-  databaseStatus.textContent = result.available
-    ? 'SQLite local conectada · CUP'
-    : 'SQLite se activa en la aplicación de escritorio';
-}).catch(error => {
-  console.error('No se pudo inicializar la base de datos local:', error);
-  if (databaseStatus) databaseStatus.textContent = 'No se pudo abrir la base de datos local';
-});
+
+function showLicenseGate(requestCode, errorMessage = '') {
+  const style = document.createElement('style');
+  style.textContent = `
+    #menuCraftLicenseGate{position:fixed;inset:0;z-index:999999;background:#f3f6f4;display:grid;place-items:center;padding:22px;font-family:Inter,system-ui,sans-serif;color:#1c3028}
+    #menuCraftLicenseGate .license-card{width:min(560px,100%);background:#fff;border:1px solid #e0e9e3;border-radius:22px;padding:30px;box-shadow:0 24px 70px #183b2a18}
+    #menuCraftLicenseGate .license-brand{font-size:12px;letter-spacing:.16em;font-weight:800;color:#648071}
+    #menuCraftLicenseGate h1{font-size:27px;line-height:1.2;margin:12px 0 8px;color:#193c2d}
+    #menuCraftLicenseGate p{font-size:14px;line-height:1.65;color:#63736a}
+    #menuCraftLicenseGate textarea{width:100%;min-height:104px;resize:vertical;border:1px solid #dce7df;border-radius:10px;padding:12px;font:12px ui-monospace,monospace;color:#34483d;background:#f8faf8;overflow-wrap:anywhere}
+    #menuCraftLicenseGate input[type=file]{width:100%;padding:12px;border:1px dashed #b9cbbf;border-radius:10px;background:#f8faf8;font-size:13px}
+    #menuCraftLicenseGate button{border:0;border-radius:10px;padding:12px 16px;font-weight:750;cursor:pointer}
+    #menuCraftLicenseGate .license-primary{background:#1f674b;color:white;width:100%;margin-top:12px}
+    #menuCraftLicenseGate .license-secondary{background:#eaf2ed;color:#24543e;margin:8px 0 18px}
+    #menuCraftLicenseGate .license-error{color:#a33c32;font-size:12px;min-height:18px;margin-top:8px}
+    #menuCraftLicenseGate .license-step{font-size:11px;font-weight:800;letter-spacing:.08em;color:#779083;margin:18px 0 7px}
+    @media(max-width:480px){#menuCraftLicenseGate .license-card{padding:22px}#menuCraftLicenseGate h1{font-size:23px}}
+  `;
+  document.head.appendChild(style);
+  document.querySelector('.app-shell')?.setAttribute('inert', '');
+  const gate = document.createElement('div');
+  gate.id = 'menuCraftLicenseGate';
+  gate.innerHTML = `
+    <section class="license-card">
+      <div class="license-brand">MENUCRAFT · ACTIVACIÓN</div>
+      <h1>Activa tu licencia</h1>
+      <p>Esta instalación necesita una licencia autorizada para esta computadora. La activación es offline y no requiere conexión a Internet.</p>
+      <div class="license-step">1 · ENVÍA ESTE CÓDIGO A MENUCRAFT</div>
+      <textarea id="licenseRequestCode" readonly></textarea>
+      <button class="license-secondary" id="copyLicenseRequest" type="button">Copiar código de solicitud</button>
+      <div class="license-step">2 · CARGA EL ARCHIVO DE LICENCIA</div>
+      <input id="licenseFileInput" type="file" accept=".license,.json,application/json">
+      <div class="license-error" id="licenseGateMessage"></div>
+      <button class="license-primary" id="activateLicenseButton" type="button">Activar MenuCraft</button>
+      <p style="font-size:11px;margin:15px 0 0">La licencia queda vinculada a este equipo. Tus datos contables no se borran si una suscripción vence.</p>
+    </section>`;
+  document.body.appendChild(gate);
+  gate.querySelector('#licenseRequestCode').value = requestCode || 'No se pudo generar el código. Reinicia la aplicación.';
+  gate.querySelector('#licenseGateMessage').textContent = errorMessage;
+  gate.querySelector('#copyLicenseRequest').addEventListener('click', async () => {
+    const area = gate.querySelector('#licenseRequestCode');
+    try { await navigator.clipboard.writeText(area.value); }
+    catch (_) { area.focus(); area.select(); document.execCommand('copy'); }
+    gate.querySelector('#copyLicenseRequest').textContent = 'Código copiado';
+  });
+  gate.querySelector('#activateLicenseButton').addEventListener('click', async () => {
+    const input = gate.querySelector('#licenseFileInput'), message = gate.querySelector('#licenseGateMessage');
+    const file = input.files?.[0];
+    if (!file) { message.textContent = 'Selecciona el archivo .license que te entregamos.'; return; }
+    const button = gate.querySelector('#activateLicenseButton');
+    button.disabled = true; button.textContent = 'Verificando licencia…'; message.textContent = '';
+    try {
+      const contents = await file.text();
+      await invoke('activate_license', { licenseJson: contents });
+      message.textContent = 'Licencia aceptada. Reinicia MenuCraft para completar la activación.';
+    } catch (error) {
+      message.textContent = String(error?.message || error);
+      button.disabled = false; button.textContent = 'Activar MenuCraft';
+    }
+  });
+}
+async function bootMenuCraft() {
+  if (window.__TAURI_INTERNALS__) {
+    try {
+      const status = await invoke('get_license_status');
+      if (!status.activated) {
+        let requestCode = '';
+        try { requestCode = await invoke('get_license_request'); } catch (error) { console.error(error); }
+        showLicenseGate(requestCode, status.reason || '');
+        return;
+      }
+    } catch (error) {
+      showLicenseGate('', 'No se pudo comprobar la licencia: ' + String(error));
+      return;
+    }
+  }
+  render();
+  const databaseStatus = document.getElementById('databaseStatus');
+  initializeDatabase().then(result => {
+    if (result.available && result.profile) applyRestaurantName(result.profile.business_name);
+    if (!databaseStatus) return;
+    databaseStatus.textContent = result.available
+      ? 'SQLite local conectada · CUP'
+      : 'SQLite se activa en la aplicación de escritorio';
+  }).catch(error => {
+    console.error('No se pudo inicializar la base de datos local:', error);
+    if (databaseStatus) databaseStatus.textContent = 'No se pudo abrir la base de datos local';
+  });
+}
+bootMenuCraft();
 
 // El shell Tauri usa recursos locales y SQLite; evita cachés de Service Worker
 // en escritorio para no servir una interfaz antigua en aperturas posteriores.
