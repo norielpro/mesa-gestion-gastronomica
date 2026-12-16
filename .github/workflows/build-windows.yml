@@ -82,7 +82,7 @@ jobs:
       - name: Publicar instaladores como artefacto
         uses: actions/upload-artifact@v7
         with:
-          name: Contabilidad-MenuCraft-Windows-0.9.6-Dos-Instaladores
+          name: Contabilidad-MenuCraft-Windows-0.9.7-Dos-Instaladores
           path: installer-output/**
           if-no-files-found: error
           retention-days: 30
