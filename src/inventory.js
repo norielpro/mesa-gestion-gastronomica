@@ -84,6 +84,7 @@ export async function addInventoryMovement({itemId,direction,movementType,quanti
  const item=await x.select('SELECT i.id,u.id base_unit_id,u.unit_type base_unit_type,u.factor_to_base base_factor,u.decimal_places FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id WHERE i.id=$1 AND i.is_active=1',[itemId]);
  if(!item.length)throw Error('El insumo no existe o está inactivo.');
  const inputUnit=unitId?await x.select('SELECT id,name,abbreviation,unit_type,factor_to_base,decimal_places FROM units_of_measure WHERE id=$1 AND is_active=1',[unitId]):[];
+ if(unitId&&!inputUnit.length)throw Error('La unidad seleccionada no está activa.');
  const selected=inputUnit[0]||{id:item[0].base_unit_id,name:'',abbreviation:'',unit_type:item[0].base_unit_type,factor_to_base:item[0].base_factor,decimal_places:item[0].decimal_places};
  if(selected.unit_type!==item[0].base_unit_type)throw Error('La unidad de entrada debe pertenecer al mismo tipo de medida que la unidad base del producto.');
  const ratio=Number(selected.factor_to_base)/Number(item[0].base_factor),baseCost=ratio>0?cost/ratio:cost;
