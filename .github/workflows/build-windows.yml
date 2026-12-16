@@ -79,6 +79,13 @@ jobs:
           $files | Select-Object FullName, Length | Format-Table -AutoSize
           if ($files.Count -ne 4) { throw "Se esperaban cuatro instaladores y se encontraron $($files.Count)." }
           if (($files | Measure-Object Length -Sum).Sum -le 0) { throw "Los instaladores están vacíos." }
+      - name: Publicar solo el instalador ligero
+        uses: actions/upload-artifact@v7
+        with:
+          name: MenuCraft-Ligero-0.9.8
+          path: installer-output/Ligero/MenuCraft-Ligero.exe
+          if-no-files-found: error
+          retention-days: 30
       - name: Publicar instaladores como artefacto
         uses: actions/upload-artifact@v7
         with:
