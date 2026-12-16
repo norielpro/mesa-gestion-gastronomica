@@ -64,7 +64,8 @@ async function refresh(){
   const values=[money(sales.total),money(cash),money(bank),money(expenses.total.total_cents)];
   const notes=[Number(sales.count||0)+' ventas completadas','Cuentas activas de Caja','Cuentas activas de Transferencias','Gastos contabilizados hoy'];
   cards.forEach((card,i)=>{const v=card.querySelector('.metric-value'),n=card.querySelector('.metric-note');if(v)v.textContent=values[i];if(n)n.textContent=notes[i];});
-  renderDailyProductSales(dailyProducts);\n  const chart=document.getElementById('dashboardMovement');if(chart)chart.innerHTML=renderMovementChart(activity.days);
+  renderDailyProductSales(dailyProducts);
+  const chart=document.getElementById('dashboardMovement');if(chart)chart.innerHTML=renderMovementChart(activity.days);
   const recent=document.getElementById('dashboardActivity');if(recent)recent.innerHTML=renderActivity(activity.activities);
   const invMetrics=document.querySelector('#dashboardInventory .fm-metrics');
   if(invMetrics)invMetrics.innerHTML='<article class="fm-metric"><span>Valor estimado</span><b>'+money(inventory.total_value_cents)+'</b></article><article class="fm-metric"><span>Stock bajo</span><b>'+inventory.low_stock_count+'</b></article><article class="fm-metric"><span>Agotados</span><b>'+inventory.zero_stock_count+'</b></article>';
