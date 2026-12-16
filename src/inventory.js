@@ -64,7 +64,7 @@ export async function updateInventoryItem({id,sku,name,description,categoryId,un
  if(min<0||price<0||!Number.isFinite(min)||!Number.isFinite(price))throw Error('Revisa el stock mínimo y el precio.');
  const existing=await x.select('SELECT unit_id FROM inventory_items WHERE id=$1',[id]);
  if(!existing.length)throw Error('No se encontró el insumo.');
- if(Number(existing[0].unit_id)!==Number(unitId)){const movements=await x.select('SELECT COUNT(*) n FROM inventory_movements WHERE inventory_item_id=$1',[id]);if(Number(movements[0]?.n||0)>0)throw Error('No se puede cambiar la unidad de un insumo que ya tiene movimientos en el Kardex.');}
+ if(Number(existing[0].unit_id)!==Number(unitId)){const movements=await x.select('SELECT COUNT(*) n FROM inventory_movements WHERE inventory_item_id=$1',[id]);if(Number(movements[0]?.n||0)>0)throw Error('No se puede cambiar la unidad de un insumo que ya tiene movimientos en el Kardex.');const recipes=await x.select('SELECT (SELECT COUNT(*) FROM recipe_ingredients WHERE inventory_item_id=$1)+(SELECT COUNT(*) FROM recipes WHERE output_item_id=$1) n',[id]);if(Number(recipes[0]?.n||0)>0)throw Error('No se puede cambiar la unidad de un producto que ya forma parte de una receta. Crea un nuevo producto si necesitas otra unidad base.');}
  if(!['INGREDIENT','BEVERAGE','PACKAGING','RESALE','OTHER'].includes(itemType))throw Error('Tipo de insumo no válido.');
  const units=await x.select('SELECT decimal_places FROM units_of_measure WHERE id=$1 AND is_active=1',[unitId]);
  if(!units.length)throw Error('La unidad seleccionada no está activa.');
@@ -107,4 +107,15 @@ export async function listInventoryMovements({itemId=null,from=null,to=null,limi
  return x.select(`SELECT m.*,i.name item_name,i.sku,u.abbreviation unit_abbreviation FROM inventory_movements m
  JOIN inventory_items i ON i.id=m.inventory_item_id JOIN units_of_measure u ON u.id=i.unit_id
  ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY m.movement_date DESC,m.id DESC LIMIT $${args.length}`,args);
+}
+
+/** Retira un insumo del catálogo sin destruir su historial contable. */
+export async function deleteInventoryItem(id){
+ const x=await db();
+ if(!id||!Number.isInteger(Number(id)))throw Error('No se identificó el insumo que deseas borrar.');
+ const found=await x.select('SELECT id,name FROM inventory_items WHERE id=$1',[Number(id)]);
+ if(!found.length)throw Error('El insumo ya no existe o fue eliminado.');
+ await x.execute("UPDATE inventory_items SET is_active=0,updated_at=CURRENT_TIMESTAMP WHERE id=$1",[Number(id)]);
+ await refreshLanCatalog(x).catch(()=>{});
+ return found[0].name;
 }

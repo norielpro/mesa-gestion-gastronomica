@@ -1,0 +1,30 @@
+export let businessMode='BOTH';
+export function applyBusinessMode(mode){
+ businessMode=['SALES','INSUMOS','BOTH'].includes(mode)?mode:'BOTH';
+ window.menuCraftBusinessMode=businessMode;
+ const hidden=businessMode==='SALES'?['produccion']:businessMode==='INSUMOS'?['ventas','vendedores','menu','red']:[];
+ document.querySelectorAll('.nav-link[data-route]').forEach(link=>{link.hidden=hidden.includes(link.dataset.route);link.style.display=hidden.includes(link.dataset.route)?'none':'';});
+}
+export async function firstLaunchSetup(state){
+ const done=await state.db.select("SELECT setting_value FROM app_settings WHERE setting_key='setup_completed'");
+ const saved=await state.db.select("SELECT setting_value FROM app_settings WHERE setting_key='business_mode'");
+ if(done[0]?.setting_value==='1'){applyBusinessMode(saved[0]?.setting_value||'BOTH');return;}
+ return new Promise(resolve=>{
+  const layer=document.createElement('div');layer.id='menuCraftFirstSetup';
+  const style=document.createElement('style');style.textContent='#menuCraftFirstSetup{position:fixed;inset:0;z-index:999990;background:#10251dcc;display:grid;place-items:center;padding:18px;font-family:Inter,system-ui,sans-serif;color:#263a30}#menuCraftFirstSetup .setup-card{width:min(760px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:22px;padding:clamp(20px,4vw,36px);box-shadow:0 25px 80px #06170f55}#menuCraftFirstSetup .setup-brand{font-size:11px;letter-spacing:.16em;font-weight:850;color:#237b62}#menuCraftFirstSetup h1{font-size:clamp(23px,4vw,32px);margin:10px 0 7px;color:#18352a}#menuCraftFirstSetup p{color:#65746b;font-size:14px;line-height:1.6}#menuCraftFirstSetup label{display:grid;gap:7px;font-size:13px;font-weight:700;margin:16px 0}#menuCraftFirstSetup input[type=text]{width:100%;padding:13px;border:1px solid #d9e4dd;border-radius:10px;font:inherit}#menuCraftFirstSetup .setup-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}#menuCraftFirstSetup .setup-option{border:1px solid #dce6df;border-radius:13px;padding:15px;cursor:pointer;display:flex;gap:9px;align-items:flex-start}#menuCraftFirstSetup .setup-option:has(input:checked){border:2px solid #237b62;background:#f1f8f4;padding:14px}#menuCraftFirstSetup .setup-option input{margin-top:4px;accent-color:#237b62}#menuCraftFirstSetup .setup-option strong{display:block;font-size:14px;color:#244635}#menuCraftFirstSetup .setup-option small{display:block;font-size:11px;color:#68776f;line-height:1.5;margin-top:5px;font-weight:400}#menuCraftFirstSetup .setup-error{color:#a33c32;font-size:12px;min-height:18px}#menuCraftFirstSetup button{width:100%;padding:14px;border:0;border-radius:10px;background:#237b62;color:#fff;font-weight:800;font-size:14px;cursor:pointer}@media(max-width:650px){#menuCraftFirstSetup .setup-options{grid-template-columns:1fr}}';
+  document.head.append(style);
+  layer.innerHTML='<section class="setup-card"><div class="setup-brand">MENUCRAFT · CONFIGURACIÓN INICIAL</div><h1>Vamos a preparar tu negocio</h1><p>Antes de comenzar, indica el nombre del restaurante y cómo utilizarás MenuCraft. Los módulos se adaptarán a esta elección.</p><form id="menuCraftFirstSetupForm"><label>Nombre del restaurante o negocio *<input type="text" name="businessName" required minlength="2" maxlength="120" placeholder="Ej. Restaurante El Sabor"></label><strong>¿Para qué utilizarás MenuCraft?</strong><div class="setup-options"><label class="setup-option"><input type="radio" name="mode" value="SALES" required><span><strong>Solo ventas</strong><small>Vender productos y controlar existencias. No activa insumos, recetas ni producción.</small></span></label><label class="setup-option"><input type="radio" name="mode" value="INSUMOS"><span><strong>Insumos y elaboración</strong><small>Registrar materias primas, recetas y producción. No activa módulos de venta.</small></span></label><label class="setup-option"><input type="radio" name="mode" value="BOTH" checked><span><strong>Ventas e insumos</strong><small>Vender mercancía y elaborar alimentos para venderlos.</small></span></label></div><div id="firstSetupError" class="setup-error" role="status"></div><button type="submit">Guardar configuración y comenzar</button></form></section>';
+  document.body.append(layer);
+  const form=layer.querySelector('#menuCraftFirstSetupForm');
+  form.addEventListener('submit',async event=>{event.preventDefault();const data=new FormData(form),name=String(data.get('businessName')||'').trim(),mode=String(data.get('mode')||''),error=layer.querySelector('#firstSetupError'),button=form.querySelector('button');
+   if(name.length<2||!['SALES','INSUMOS','BOTH'].includes(mode)){error.textContent='Escribe el nombre del negocio y selecciona una modalidad.';return;}
+   button.disabled=true;button.textContent='Guardando configuración…';
+   try{await state.db.execute("UPDATE business_profile SET business_name=$1,updated_at=strftime('%Y-%m-%dT%H:%M:%f','now') WHERE id=1",[name]);
+    await state.db.execute("INSERT OR REPLACE INTO app_settings(setting_key,setting_value,updated_at) VALUES('business_mode',$1,strftime('%Y-%m-%dT%H:%M:%f','now'))",[mode]);
+    await state.db.execute("INSERT OR REPLACE INTO app_settings(setting_key,setting_value,updated_at) VALUES('setup_completed','1',strftime('%Y-%m-%dT%H:%M:%f','now'))");
+    applyBusinessMode(mode);document.querySelector('.workspace strong')?.replaceChildren(document.createTextNode(name));const top=document.getElementById('topRestaurantName');if(top)top.textContent=name;document.title=name+' · Contabilidad MenuCraft';layer.remove();style.remove();resolve();
+   }catch(err){error.textContent='No se pudo guardar la configuración: '+String(err.message||err);button.disabled=false;button.textContent='Guardar configuración y comenzar';}
+  });
+ });
+}
+export async function saveBusinessMode(db,mode){if(!['SALES','INSUMOS','BOTH'].includes(mode))throw Error('Modalidad no válida.');await db.execute("INSERT OR REPLACE INTO app_settings(setting_key,setting_value,updated_at) VALUES('business_mode',$1,strftime('%Y-%m-%dT%H:%M:%f','now'))",[mode]);applyBusinessMode(mode);}

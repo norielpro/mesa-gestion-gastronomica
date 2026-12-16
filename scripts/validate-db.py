@@ -22,11 +22,17 @@ def main():
         db.executescript((MIGRATIONS / "007_commercial_settings.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "008_remove_salon_financial_account.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "009_unit_conversions.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "010_business_modes_recipes_production.sql").read_text(encoding="utf-8"))
 
         # Conversión entre unidades: 1 libra = 0.45359237 kg; 1000 g = 1 kg.
         unit_factors = {r["code"]: r["factor_to_base"] for r in db.execute("SELECT code,factor_to_base FROM units_of_measure")}
         assert abs(unit_factors["LB"] - 0.45359237) < 1e-9
         assert abs(unit_factors["G"] - 0.001) < 1e-9
+        gram_places = db.execute("SELECT decimal_places FROM units_of_measure WHERE code='G'").fetchone()[0]
+        assert gram_places == 3, "Los gramos deben admitir precisión decimal"
+        assert abs(100 * unit_factors["LB"] / unit_factors["G"] - 45359.237) < 0.001
+        assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='recipes'").fetchone()
+        assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='production_batches'").fetchone()
         assert abs(10 * unit_factors["LB"] - 4.5359237) < 1e-7
         rounded_lb_to_kg = round(unit_factors["LB"] * 1000) / 1000
         assert rounded_lb_to_kg == 0.454, "La conversión de libra a kg debe respetar la precisión de la unidad base"
@@ -35,6 +41,53 @@ def main():
                       VALUES('CUSTOM_SACO_TEST','Saco de 50 kg','saco','WEIGHT',3,50)""")
         custom_factor = db.execute("SELECT factor_to_base FROM units_of_measure WHERE code='CUSTOM_SACO_TEST'").fetchone()[0]
         assert abs(custom_factor / unit_factors["KG"] - 50) < 1e-9, "La equivalencia personalizada no conserva el factor indicado"
+
+        # Flujo completo: 100 lb entran como 45,359237 kg; una receta rinde 10 raciones y consume 2,5 kg (250 g por ración).
+        gram_id = db.execute("SELECT id FROM units_of_measure WHERE code='G'").fetchone()[0]
+        lb_id = db.execute("SELECT id FROM units_of_measure WHERE code='LB'").fetchone()[0]
+        kg_id = db.execute("SELECT id FROM units_of_measure WHERE code='KG'").fetchone()[0]
+        portion_id = db.execute("SELECT id FROM units_of_measure WHERE code='UND'").fetchone()[0]
+        db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
+                      VALUES('Arroz de prueba',?,'INGREDIENT',0,0,0)""", (kg_id,))
+        rice_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        rice_kg = 100 * unit_factors['LB'] / unit_factors['KG']
+        db.execute("""INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date)
+                      VALUES(?,'PURCHASE','IN',?,44,'2026-12-16')""", (rice_id, rice_kg))
+        db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
+                      VALUES('Congrí de prueba',?,'RESALE',0,0,500)""", (portion_id,))
+        dish_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO recipes(name,output_item_id,yield_quantity,yield_unit_id)
+                      VALUES('Congrí receta de prueba',?,10,?)""", (dish_id, portion_id))
+        recipe_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id)
+                      VALUES(?,?,2500,?)""", (recipe_id, rice_id, gram_id))
+        db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
+                      VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
+        rice_stock = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
+                      FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""", (rice_id, rice_id)).fetchone()[0]
+        dish_stock = db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
+                      FROM inventory_movements WHERE inventory_item_id=?""", (dish_id,)).fetchone()[0]
+        batch_cost = db.execute("SELECT total_cost_cents FROM production_batches WHERE recipe_id=?", (recipe_id,)).fetchone()[0]
+        assert abs(rice_stock - (45.359237 - 2.5)) < 0.001, f"Consumo en gramos incorrecto: {rice_stock}"
+        assert dish_stock == 10, f"El producto elaborado no se agregó al inventario: {dish_stock}"
+        assert batch_cost == 110, f"Costo de producción incorrecto: {batch_cost}"
+        # El costo unitario del plato terminado debe pasar al inventario y a la venta.
+        dish_cost = db.execute("SELECT current_cost_cents FROM inventory_items WHERE id=?", (dish_id,)).fetchone()[0]
+        assert dish_cost == 11, f"Costo unitario del plato incorrecto: {dish_cost}"
+        recipe_cost = db.execute("""SELECT ROUND(SUM(ri.quantity_per_batch*ru.factor_to_base/iu.factor_to_base*ing.current_cost_cents))
+            FROM recipe_ingredients ri JOIN inventory_items ing ON ing.id=ri.inventory_item_id
+            JOIN units_of_measure iu ON iu.id=ing.unit_id JOIN units_of_measure ru ON ru.id=ri.unit_id
+            WHERE ri.recipe_id=?""", (recipe_id,)).fetchone()[0]
+        assert recipe_cost == 110, f"El costo actual de la receta no coincide con el lote: {recipe_cost}"
+        try:
+            db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
+                          VALUES(?,20,200,'2026-12-16')""", (recipe_id,))
+            raise AssertionError("La producción permitió consumir más arroz del disponible")
+        except sqlite3.IntegrityError as exc:
+            assert "EXISTENCIA_INSUFICIENTE" in str(exc)
+        assert db.execute("SELECT COUNT(*) FROM production_batches WHERE recipe_id=?", (recipe_id,)).fetchone()[0] == 1
+        assert db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
+                      FROM inventory_movements WHERE inventory_item_id=?""", (dish_id,)).fetchone()[0] == 10
 
         required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions", "sales_areas", "tax_rules", "discount_rules", "sale_tax_lines"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -77,6 +130,28 @@ def main():
         db.execute("""INSERT INTO users(username,full_name,password_hash,role,is_active,must_change_password)
                       VALUES('vendedor_test','Vendedor de prueba','hash-de-prueba','CASHIER',1,0)""")
         seller_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO sales(sale_number,sold_at,subtotal_cents,discount_cents,tax_cents,total_cents,status,created_by)
+                      VALUES('VTA-RECETA-TEST','2026-12-10T11:00:00',1000,0,0,1000,'DRAFT',?)""", (seller_id,))
+        recipe_sale_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO sale_items(sale_id,inventory_item_id,item_name_snapshot,quantity,unit_price_cents,cost_cents,line_discount_cents,line_total_cents)
+                      VALUES(?,?,'Congrí de prueba',2,500,0,0,1000)""", (recipe_sale_id, dish_id))
+        db.execute("UPDATE sales SET status='COMPLETED' WHERE id=?", (recipe_sale_id,))
+        recipe_sale = db.execute("SELECT quantity,unit_price_cents,cost_cents,line_total_cents FROM sale_items WHERE sale_id=?", (recipe_sale_id,)).fetchone()
+        assert recipe_sale["cost_cents"] == 11, f"La venta no heredó el costo unitario de producción: {dict(recipe_sale)}"
+        recipe_sale_cost = round(recipe_sale["quantity"] * recipe_sale["cost_cents"])
+        recipe_sale_profit = recipe_sale["line_total_cents"] - recipe_sale_cost
+        assert recipe_sale_cost == 22 and recipe_sale_profit == 978, f"Rentabilidad por plato incorrecta: costo={recipe_sale_cost}, ganancia={recipe_sale_profit}"
+        profitability = db.execute("""SELECT SUM(ROUND(CASE WHEN s.subtotal_cents>0 THEN
+            (s.total_cents-COALESCE((SELECT SUM(t.tax_cents) FROM sale_tax_lines t WHERE t.sale_id=s.id),0))
+            *si.line_total_cents*1.0/s.subtotal_cents ELSE 0 END)) net_revenue_cents,
+            SUM(ROUND(si.quantity*si.cost_cents)) cost_cents
+            FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.id=? GROUP BY si.inventory_item_id,si.item_name_snapshot""",
+            (recipe_sale_id,)).fetchone()
+        assert profitability["net_revenue_cents"] == 1000 and profitability["cost_cents"] == 22
+        assert round((profitability["net_revenue_cents"]-profitability["cost_cents"])/profitability["net_revenue_cents"]*100,1) == 97.8, "El margen del plato vendido no se calculó correctamente"
+        dish_stock_after_sale = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
+                      FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""", (dish_id, dish_id)).fetchone()[0]
+        assert dish_stock_after_sale == 8, f"La venta no descontó las porciones elaboradas: {dish_stock_after_sale}"
         db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents,is_active)
                       VALUES('Producto LAN',1,'RESALE',5,50,100,1)""")
         product_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
@@ -163,7 +238,7 @@ def main():
 
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–009, conversiones de libras/kg y unidades personalizables, áreas, impuestos y descuentos configurables, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–010, conversiones de libras/kg, recetas, costo por lote y por porción, costo transferido a ventas, rentabilidad por plato, control de existencias, áreas, impuestos, descuentos, turnos de caja, imágenes, venta LAN, Kardex, obligaciones e integridad SQLite.")
         return 0
     finally:
         db.close()
