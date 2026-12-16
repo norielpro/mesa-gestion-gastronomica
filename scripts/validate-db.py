@@ -59,17 +59,17 @@ def main():
                       VALUES('Congrí receta de prueba',?,10,?)""", (dish_id, portion_id))
         recipe_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
         db.execute("""INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id)
-                      VALUES(?,?,250,?)""", (recipe_id, rice_id, gram_id))
+                      VALUES(?,?,2500,?)""", (recipe_id, rice_id, gram_id))
         db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
-                      VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
+                      VALUES(?,20,200,'2026-12-16')""", (recipe_id,))
         rice_stock = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
                       FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""", (rice_id, rice_id)).fetchone()[0]
         dish_stock = db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
                       FROM inventory_movements WHERE inventory_item_id=?""", (dish_id,)).fetchone()[0]
         batch_cost = db.execute("SELECT total_cost_cents FROM production_batches WHERE recipe_id=?", (recipe_id,)).fetchone()[0]
-        assert abs(rice_stock - (45359.237 - 250)) < 0.001, f"Consumo en gramos incorrecto: {rice_stock}"
+        assert abs(rice_stock - (45359.237 - 2500)) < 0.001, f"Consumo en gramos incorrecto: {rice_stock}"
         assert dish_stock == 10, f"El producto elaborado no se agregó al inventario: {dish_stock}"
-        assert batch_cost == 5500, f"Costo de producción incorrecto: {batch_cost}"
+        assert batch_cost == 55000, f"Costo de producción incorrecto: {batch_cost}"
         try:
             db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
                           VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
