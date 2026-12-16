@@ -58,7 +58,7 @@ async function refresh(){
  const key=(location.hash.replace(/^#\/?/,'').split('/')[0]||'dashboard');if(key!=='dashboard')return;
  const cards=document.querySelectorAll('.overview-grid .metric-card');if(cards.length!==4)return;
  try{
-  const day=havanaToday(),[sales,accounts,expenses,inventory,results,activity]=await Promise.all([salesToday(),listAccounts(),expenseSummary({from:day,to:day}),inventorySummary(),resultData(day,day),dashboardData(day)]);
+  const day=havanaToday(),[sales,accounts,expenses,inventory,results,activity,dailyProducts]=await Promise.all([salesToday(),listAccounts(),expenseSummary({from:day,to:day}),inventorySummary(),resultData(day,day),dashboardData(day),dailyProductSales(day)]);
   const cash=accounts.filter(a=>a.account_type==='CASH').reduce((s,a)=>s+Number(a.balance_cents),0);
   const bank=accounts.filter(a=>a.account_type==='BANK').reduce((s,a)=>s+Number(a.balance_cents),0);
   const values=[money(sales.total),money(cash),money(bank),money(expenses.total.total_cents)];
