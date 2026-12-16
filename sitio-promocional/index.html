@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10233f">
+<meta name="theme-color" content="#f5f6f8">
 <meta name="description" content="Contabilidad MenuCraft: controla ventas, caja, gastos e inventario de tu negocio gastronómico desde una sola aplicación. Diseñada para trabajar con CUP y operar localmente.">
 <title>Contabilidad MenuCraft | El control de tu negocio, en un solo lugar</title>
 <style>
@@ -60,6 +60,89 @@
 .download-shape{position:absolute;right:-46px;top:-54px;width:145px;height:145px;border:1px solid #d8ecdf30;border-radius:32px;transform:rotate(42deg);box-shadow:0 0 0 17px #d8ecdf0b,0 0 0 34px #d8ecdf08}
 .download-footnote{display:flex;align-items:flex-start;gap:11px;max-width:900px;margin:21px auto 0;color:#6c7a70;font-size:11px;line-height:1.65}.download-footnote p{margin:0}.download-check{flex:0 0 20px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#e1f0e5;color:var(--app-green);font-weight:900}
 @media(max-width:700px){.download-area{padding:60px 0}.download-head{align-items:flex-start;flex-direction:column}.download-options{grid-template-columns:1fr}.download-option{padding:23px}.download-option p{min-height:0}.download-version{margin-top:0}}
+
+/* Identidad visual unificada con la aplicación Mesa */
+:root{
+ --navy:#182a29;--navy2:#29483e;--orange:#c58b4b;--cream:#f1e9d9;
+ --white:#fff;--ink:#202a35;--muted:#87919d;--line:#e9edf1;
+ --green:#237b62;--app-green:#237b62;--app-green-soft:#eaf5f0;
+ --shadow:0 14px 40px rgba(27,43,55,.07);--radius:22px;
+}
+body{background:#f5f6f8;color:var(--ink)}
+.topbar{background:rgba(245,246,248,.94);border-bottom-color:var(--line)}
+.brand{color:var(--navy)}
+.brandmark{background:#e2f0e9;color:#1d604d}
+.brandmark:after{border-color:var(--orange);background:#f5f6f8}
+.brand em{color:var(--green)}
+.navlinks{color:#68747f}
+.navlinks a:hover{color:var(--green)}
+.btn{background:var(--green);border-color:var(--green);color:#fff}
+.btn:hover{box-shadow:0 10px 24px rgba(35,123,98,.18)}
+.btn.dark{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.outline{background:transparent;border-color:#b9ccc3;color:var(--green)}
+.hero:before{background:rgba(35,123,98,.09)}
+.eyebrow{color:var(--green)}
+.eyebrow:before{background:var(--green)}
+h1,.section-head h2,.split h2,.price-card h3,.price-main,.step h3,.screen h3,.charttitle,.feature h3{color:var(--navy)}
+h1 span{color:var(--green)}
+.hero-copy,.split p,.section-head p,.feature p,.step p,.faq p{color:#68747f}
+.micro{color:#68747f}
+.tick,.float-card span{color:var(--green)}
+.window{border-color:#182a29;background:#f5f6f8;box-shadow:0 28px 70px rgba(24,42,41,.18)}
+.windowbar,.sidebar{background:var(--navy)}
+.sidebrand span{color:#a9d3b7}
+.sideitem{color:#c5d4cd}
+.sideitem.active{background:#2a6c50;color:#fff}
+.metricbox,.chartbox,.activity,.float-card{border-color:var(--line);background:#fff}
+.metricbox b{color:var(--green)}
+.bar{background:#9bcbb4}
+.bar.orange{background:var(--orange)}
+.activityline{background:#e9edf1}
+.float-card b{color:var(--navy)}
+.trust{border-color:var(--line)}
+.trustrow{color:#68747f}
+.section.white{background:#fff}
+.feature{border-color:var(--line);box-shadow:none}
+.feature:hover{border-color:#b8d7c8}
+.ico{background:var(--app-green-soft);color:var(--green)}
+.checks li{color:#53616c}
+.checks b{color:var(--green)}
+.info-panel,.install-fee,.cta{background:var(--navy)}
+.info-panel p,.install-fee span,.cta p{color:#c5d4cd}
+.info-icon{background:#29483e;color:#b8ddc7}
+.step{border-left-color:var(--green)}
+.stepnum,.price-list li:before{color:var(--green)}
+.price-card{border-color:var(--line);box-shadow:0 12px 35px rgba(27,43,55,.06)}
+.price-card.featured{border:2px solid var(--green);box-shadow:var(--shadow)}
+.price-tag{background:var(--app-green-soft);color:var(--green)}
+.price-list li{color:#53616c}
+.period{background:#f8f9fb;border-color:var(--line)}
+.period b{color:var(--navy)}
+.install-fee b{color:#d9b17f}
+.faq details{border-bottom-color:var(--line)}
+.faq summary{color:var(--navy)}
+.faq summary:after{color:var(--green)}
+.cta:after{border-color:rgba(169,211,183,.15)}
+.contact-note{color:#b8c9c0}
+.footer{color:#87919d}
+.footerrow{border-bottom-color:var(--line)}
+.footer .brandmark:after{background:#f5f6f8}
+.download-area{background:#eaf5f0}
+.download-area:before,.download-area:after{border-color:rgba(35,123,98,.18)}
+.download-head h2{color:var(--navy)}
+.download-version{background:var(--app-green-soft);border-color:#cfe2d5;color:var(--green)}
+.download-option{border-color:var(--line);box-shadow:var(--shadow)}
+.download-option h3{color:var(--navy)}
+.download-option p{color:#68747f}
+.download-symbol.symbol-light{background:var(--app-green-soft);color:var(--green)}
+.download-option-featured{background:linear-gradient(145deg,#203e35,#182a29);border-color:#294b3e}
+.download-option-featured .download-cta{background:#dceee2;border-color:#dceee2;color:#20543e}
+.download-option-featured .download-cta:hover{background:#c7e3d0}
+.download-msi{color:#547065}
+.download-footnote{color:#687a70}
+.download-check{background:#e1f0e5;color:var(--green)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
 </style>
 </head>
 <body>
