@@ -34,10 +34,38 @@ struct ActivationRequest {
 #[derive(Debug, Serialize)]
 pub struct LicenseStatus {
     pub activated: bool,
+    pub is_trial: bool,
+    pub trial_days_remaining: u32,
     pub customer: Option<String>,
     pub license_type: Option<String>,
     pub expires_at: Option<String>,
     pub reason: Option<String>,
+}
+
+
+#[derive(Debug, Serialize, Deserialize)]
+struct TrialRecord { machine_id: String, started_at: u64, last_seen: u64 }
+
+fn trial_status(app: &tauri::AppHandle) -> Result<u32, String> {
+    let id = machine_id()?;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("trial-period.json");
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    let mut record = if path.exists() {
+        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let saved: TrialRecord = serde_json::from_str(&raw).map_err(|_| "El registro de prueba está dañado.".to_string())?;
+        if saved.machine_id != id { return Err("El período de prueba pertenece a otra computadora.".into()); }
+        if now < saved.last_seen { return Err("Se detectó un cambio hacia atrás en la fecha de Windows. Activa una licencia comercial.".into()); }
+        saved
+    } else {
+        TrialRecord { machine_id: id, started_at: now, last_seen: now }
+    };
+    record.last_seen = now;
+    fs::write(&path, serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let elapsed = now.saturating_sub(record.started_at);
+    if elapsed >= 30 * 86400 { return Ok(0); }
+    Ok(((30 * 86400 - elapsed + 86399) / 86400) as u32)
 }
 
 fn license_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -118,13 +146,17 @@ fn current_date_utc() -> String {
 pub fn license_status(app: &tauri::AppHandle) -> LicenseStatus {
     let path = match license_path(app) {
         Ok(path) => path,
-        Err(error) => return LicenseStatus { activated:false, customer:None, license_type:None, expires_at:None, reason:Some(error) }
+        Err(error) => return LicenseStatus { activated:false, is_trial:false, trial_days_remaining:0, customer:None, license_type:None, expires_at:None, reason:Some(error) }
     };
     let result = fs::read_to_string(path).map_err(|_| "Esta instalación todavía no está activada.".to_string())
         .and_then(|json| verify_license(&json, &machine_id()?));
     match result {
-        Ok(payload) => LicenseStatus { activated:true, customer:Some(payload.customer), license_type:Some(payload.license_type), expires_at:payload.expires_at, reason:None },
-        Err(reason) => LicenseStatus { activated:false, customer:None, license_type:None, expires_at:None, reason:Some(reason) }
+        Ok(payload) => LicenseStatus { activated:true, is_trial:false, trial_days_remaining:0, customer:Some(payload.customer), license_type:Some(payload.license_type), expires_at:payload.expires_at, reason:None },
+        Err(_) => match trial_status(app) {
+            Ok(days) if days > 0 => LicenseStatus { activated:true, is_trial:true, trial_days_remaining:days, customer:Some("Período de prueba".into()), license_type:Some("trial".into()), expires_at:None, reason:None },
+            Ok(_) => LicenseStatus { activated:false, is_trial:true, trial_days_remaining:0, customer:None, license_type:Some("trial".into()), expires_at:None, reason:Some("El período de prueba de 30 días ha terminado.".into()) },
+            Err(reason) => LicenseStatus { activated:false, is_trial:true, trial_days_remaining:0, customer:None, license_type:Some("trial".into()), expires_at:None, reason:Some(reason) }
+        }
     }
 }
 
