@@ -64,3 +64,25 @@ export async function saveSale({items,discount,discountRuleId,areaId,paymentMeth
  return{id,number,total:totals.total,paid,balance:totals.total-paid,area:area.name,tax:totals.tax,discount:totals.discount};
  }catch(e){if(id)try{await x.execute("UPDATE sales SET status='CANCELLED' WHERE id=$1 AND status IN ('DRAFT','COMPLETED')",[id]);}catch{}throw e;}
 }
+
+/** Resumen histórico por producto para un día concreto.
+ * Las ventas y sus líneas ya quedan persistidas en SQLite; el informe se reconstruye
+ * desde esos registros, por lo que no depende de mantener una pantalla abierta. */
+export async function dailyProductSales(day=stamp().slice(0,10)){
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
+ const x=await db();
+ const rows=await x.select(`
+  SELECT COALESCE(i.id,0) product_id,si.item_name_snapshot product_name,
+         SUM(si.quantity) quantity_sold,
+         SUM(si.line_total_cents) amount_cents,
+         COUNT(DISTINCT s.id) sale_count
+  FROM sales s
+  JOIN sale_items si ON si.sale_id=s.id
+  LEFT JOIN inventory_items i ON i.id=si.inventory_item_id
+  WHERE s.status='COMPLETED' AND substr(s.sold_at,1,10)=$1
+  GROUP BY COALESCE(i.id,0),si.item_name_snapshot
+  ORDER BY amount_cents DESC,product_name COLLATE NOCASE
+ `,[day]);
+ const totals=rows.reduce((a,r)=>({quantity:a.quantity+Number(r.quantity_sold||0),amount:a.amount+Number(r.amount_cents||0)}),{quantity:0,amount:0});
+ return {day,rows,productCount:rows.length,quantity:totals.quantity,amount:totals.amount};
+}
