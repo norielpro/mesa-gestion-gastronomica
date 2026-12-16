@@ -39,7 +39,7 @@ export async function activeSalesDay(){const x=await db();const rows=await x.sel
 export async function saveSale({items,discount,discountRuleId,areaId,paymentMethod,paidAmount,reference,notes}){
  const x=await db(),lines=items.map(i=>({name:String(i.name||'').trim(),qty:Number(i.qty),price:cents(i.price),inventoryItemId:i.inventoryItemId?Number(i.inventoryItemId):null}));
  if(!lines.length||lines.some(i=>!i.name||!Number.isFinite(i.qty)||i.qty<=0||i.price<0||(i.inventoryItemId!==null&&!Number.isInteger(i.inventoryItemId))))throw Error('Completa los productos, cantidades y precios.');
- for(const i of lines){if(i.inventoryItemId!==null){const linked=await x.select('SELECT id FROM inventory_items WHERE id=$1 AND is_active=1',[i.inventoryItemId]);if(!linked.length)throw Error('Uno de los insumos seleccionados no está activo en el inventario.');}}
+ for(const i of lines){if(i.inventoryItemId!==null){const linked=await x.select('SELECT id FROM inventory_items WHERE id=$1 AND is_active=1 AND item_type<>'INGREDIENT'',[i.inventoryItemId]);if(!linked.length)throw Error('Uno de los insumos seleccionados no está activo en el inventario.');}}
  const daySession=await activeSalesDay();if(!daySession)throw Error('No se puede vender: primero debes abrir la caja e iniciar la jornada desde Caja y Banco.');
  const subtotal=lines.reduce((a,i)=>a+Math.round(i.qty*i.price),0),paid=cents(paidAmount),options=await commercialOptions();
  const area=options.areas.find(a=>Number(a.id)===Number(areaId));
