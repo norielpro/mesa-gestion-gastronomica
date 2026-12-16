@@ -49,6 +49,8 @@ BEGIN
     WHERE i.id=NEW.inventory_item_id AND i.item_type='INGREDIENT'
       AND i.is_active=1 AND iu.unit_type=ru.unit_type
   ) THEN RAISE(ABORT,'RECETA_INGREDIENTE_INVALIDO: selecciona un insumo activo y unidades compatibles') END;
+  SELECT CASE WHEN ABS(NEW.quantity_per_batch-ROUND(NEW.quantity_per_batch,(SELECT decimal_places FROM units_of_measure WHERE id=NEW.unit_id)))>0.0000001
+    THEN RAISE(ABORT,'RECETA_PRECISION_INVALIDA: la cantidad supera los decimales permitidos por la unidad') END;
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_production_batch_validate
@@ -61,8 +63,12 @@ BEGIN
     WHERE r.id=NEW.recipe_id AND r.is_active=1 AND o.is_active=1
       AND o.item_type<>'INGREDIENT'
   ) THEN RAISE(ABORT,'RECETA_NO_DISPONIBLE: la receta o el producto elaborado no está activo') END;
+  SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM recipe_ingredients WHERE recipe_id=NEW.recipe_id)
+    THEN RAISE(ABORT,'RECETA_SIN_INGREDIENTES: añade al menos un ingrediente antes de producir') END;
   SELECT CASE WHEN ABS(NEW.output_quantity-(SELECT yield_quantity*NEW.multiplier FROM recipes WHERE id=NEW.recipe_id))>0.000001
     THEN RAISE(ABORT,'PRODUCCION_CANTIDAD_INVALIDA: revisa el rendimiento de la receta') END;
+  SELECT CASE WHEN ABS(NEW.output_quantity-ROUND(NEW.output_quantity,(SELECT u.decimal_places FROM recipes r JOIN inventory_items i ON i.id=r.output_item_id JOIN units_of_measure u ON u.id=i.unit_id WHERE r.id=NEW.recipe_id)))>0.0000001
+    THEN RAISE(ABORT,'PRODUCCION_PRECISION_INVALIDA: la cantidad elaborada supera los decimales permitidos por el producto') END;
 END;
 
 -- Cada lote descuenta los ingredientes y agrega las porciones elaboradas.
