@@ -27,7 +27,7 @@ function renderCategories() {
 }
 function renderProducts() {
   const q = search.toLocaleLowerCase();
-  const rows = items.filter(p => Number(p.current_stock)>0 && Number(p.sale_price_cents)>0 && (category==='Todos'||(p.category_name||'Otros')===category) && (!q||(p.name+' '+(p.category_name||'')).toLocaleLowerCase().includes(q)));
+  const rows = items.filter(p => p.item_type!=='INGREDIENT' && Number(p.current_stock)>0 && Number(p.sale_price_cents)>0 && (category==='Todos'||(p.category_name||'Otros')===category) && (!q||(p.name+' '+(p.category_name||'')).toLocaleLowerCase().includes(q)));
   $('#menuCount').textContent = rows.length+' producto(s) disponibles';
   $('#menuProducts').innerHTML = rows.length ? rows.map(p => {
     const count = cart.get(Number(p.id)) || 0, img = images.get(Number(p.id));
