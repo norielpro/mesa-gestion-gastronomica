@@ -69,7 +69,7 @@ export async function saveSale({items,discount,discountRuleId,areaId,paymentMeth
  * El importe cobrado de cada venta se distribuye proporcionalmente entre sus líneas,
  * para que los subtotales por producto sumen exactamente el cobro real de la operación. */
 export async function dailyProductSales(day=stamp().slice(0,10)){
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
  const x=await db();
  const rows=await x.select(`
   SELECT si.item_name_snapshot product_name,
