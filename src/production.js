@@ -24,7 +24,7 @@ export async function listRecipes(){
 export async function createRecipe({name,outputItemId,yieldQuantity,ingredients,instructions=''}){
  const x=await db(),n=String(name||'').trim(),yieldQty=number(yieldQuantity);
  if(n.length<2||!outputItemId||!Number.isFinite(yieldQty)||yieldQty<=0)throw Error('Completa el nombre, el producto elaborado y el rendimiento de la receta.');
- if(!Array.isArray(ingredients)||!ingredients.length)throw Error('Añade al menos un ingrediente a la receta.');
+ if(!Array.isArray(ingredients)||!ingredients.length)throw Error('Añade al menos un ingrediente a la receta.');\n if(new Set(ingredients.map(line=>Number(line.inventoryItemId))).size!==ingredients.length)throw Error('No repitas el mismo insumo en varias líneas de la receta; suma sus cantidades en una sola línea.');
  const output=(await x.select('SELECT id,item_type,sale_price_cents FROM inventory_items WHERE id=$1 AND is_active=1',[outputItemId]))[0];
  if(!output||output.item_type==='INGREDIENT')throw Error('El producto elaborado debe existir en el inventario y no puede ser un insumo.');
  for(const line of ingredients){
