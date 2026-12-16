@@ -22,11 +22,17 @@ def main():
         db.executescript((MIGRATIONS / "007_commercial_settings.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "008_remove_salon_financial_account.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "009_unit_conversions.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "010_business_modes_recipes_production.sql").read_text(encoding="utf-8"))
 
         # Conversión entre unidades: 1 libra = 0.45359237 kg; 1000 g = 1 kg.
         unit_factors = {r["code"]: r["factor_to_base"] for r in db.execute("SELECT code,factor_to_base FROM units_of_measure")}
         assert abs(unit_factors["LB"] - 0.45359237) < 1e-9
         assert abs(unit_factors["G"] - 0.001) < 1e-9
+        gram_places = db.execute("SELECT decimal_places FROM units_of_measure WHERE code='G'").fetchone()[0]
+        assert gram_places == 3, "Los gramos deben admitir precisión decimal"
+        assert abs(100 * unit_factors["LB"] / unit_factors["G"] - 45359.237) < 0.001
+        assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='recipes'").fetchone()
+        assert db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='production_batches'").fetchone()
         assert abs(10 * unit_factors["LB"] - 4.5359237) < 1e-7
         rounded_lb_to_kg = round(unit_factors["LB"] * 1000) / 1000
         assert rounded_lb_to_kg == 0.454, "La conversión de libra a kg debe respetar la precisión de la unidad base"
@@ -163,7 +169,7 @@ def main():
 
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–009, conversiones de libras/kg y unidades personalizables, áreas, impuestos y descuentos configurables, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–010, conversiones de libras/kg y unidades personalizables, áreas, impuestos y descuentos configurables, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
         return 0
     finally:
         db.close()
