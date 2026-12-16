@@ -102,7 +102,7 @@ BEGIN
     origin_table,origin_id,notes,allow_negative
   )
   SELECT r.output_item_id,'PRODUCTION_IN','IN',NEW.output_quantity,
-    CASE WHEN NEW.output_quantity>0 THEN CAST(ROUND(NEW.total_cost_cents/NEW.output_quantity) AS INTEGER) ELSE 0 END,
+    CASE WHEN NEW.output_quantity>0 THEN CAST(ROUND((SELECT total_cost_cents FROM production_batches WHERE id=NEW.id)/NEW.output_quantity) AS INTEGER) ELSE 0 END,
     NEW.production_date,'production_batches',NEW.id,
     'Producción terminada: '||r.name,0
   FROM recipes r WHERE r.id=NEW.recipe_id;
