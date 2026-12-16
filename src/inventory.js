@@ -108,3 +108,14 @@ export async function listInventoryMovements({itemId=null,from=null,to=null,limi
  JOIN inventory_items i ON i.id=m.inventory_item_id JOIN units_of_measure u ON u.id=i.unit_id
  ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY m.movement_date DESC,m.id DESC LIMIT $${args.length}`,args);
 }
+
+/** Retira un insumo del catálogo sin destruir su historial contable. */
+export async function deleteInventoryItem(id){
+ const x=await db();
+ if(!id||!Number.isInteger(Number(id)))throw Error('No se identificó el insumo que deseas borrar.');
+ const found=await x.select('SELECT id,name FROM inventory_items WHERE id=$1',[Number(id)]);
+ if(!found.length)throw Error('El insumo ya no existe o fue eliminado.');
+ await x.execute("UPDATE inventory_items SET is_active=0,updated_at=CURRENT_TIMESTAMP WHERE id=$1",[Number(id)]);
+ await refreshLanCatalog(x).catch(()=>{});
+ return found[0].name;
+}
