@@ -1,5 +1,5 @@
 import { initializeDatabase } from './database.js';
-import { salesToday } from './sales.js';
+import { salesToday, dailyProductSales } from './sales.js';
 import { listAccounts } from './accounts.js';
 import { expenseSummary } from './expenses.js';
 import { inventorySummary } from './inventory.js';
@@ -39,6 +39,12 @@ async function dashboardData(day){
  return {days:days.map(d=>byDay[d]),activities:activities.slice(0,8)};
 }
 
+function renderDailyProductSales(report){
+ const host=document.getElementById('dashboardDailyProducts');if(!host)return;
+ if(!report.rows.length){host.innerHTML='<div class="dashboard-loading">Todavía no hay productos vendidos hoy.</div>';return;}
+ const fmtQty=n=>Number(n||0).toLocaleString('es-CU',{maximumFractionDigits:4});
+ host.innerHTML='<div class="daily-sales-totals"><article><small>Dinero vendido</small><b>'+money(report.sold)+'</b></article><article><small>Recibido en efectivo</small><b>'+money(report.cash)+'</b></article><article><small>Recibido por transferencia</small><b>'+money(report.transfer)+'</b></article><article><small>Cantidades vendidas</small><b>'+fmtQty(report.quantity)+'</b></article></div><div class="daily-sales-table-wrap"><table class="daily-sales-table"><thead><tr><th>Producto</th><th>Cantidad</th><th>Importe vendido</th><th>Efectivo</th><th>Transferencia</th></tr></thead><tbody>'+report.rows.map(r=>'<tr><td><strong>'+escapeHtml(r.product_name)+'</strong></td><td>'+fmtQty(r.quantity_sold)+(r.unit?' '+escapeHtml(r.unit):'')+'</td><td>'+money(r.sold_cents)+'</td><td>'+money(r.cash_cents)+'</td><td>'+money(r.transfer_cents)+'</td></tr>').join('')+'</tbody><tfoot><tr><th>Total del día</th><th>'+fmtQty(report.quantity)+'</th><th>'+money(report.sold)+'</th><th>'+money(report.cash)+'</th><th>'+money(report.transfer)+'</th></tr></tfoot></table></div><p class="daily-sales-note">El dinero recibido se distribuye proporcionalmente entre los productos de cada venta. Los importes de efectivo y transferencia reflejan los cobros registrados.</p>';
+}
 function renderMovementChart(days){
  const max=Math.max(1,...days.flatMap(d=>[d.sales,d.expenses]));
  return '<div class="dashboard-chart-legend"><span><i class="sale-dot"></i>Ventas</span><span><i class="expense-dot"></i>Gastos</span></div><div class="dashboard-chart-columns">'+days.map(d=>'<div class="dashboard-chart-day"><div class="dashboard-bars"><span class="dashboard-bar sales-bar" title="Ventas: '+escapeHtml(money(d.sales))+'" style="height:'+Math.max(d.sales?3:0,d.sales/max*100)+'%"></span><span class="dashboard-bar expenses-bar" title="Gastos: '+escapeHtml(money(d.expenses))+'" style="height:'+Math.max(d.expenses?3:0,d.expenses/max*100)+'%"></span></div><small>'+dateLabel(d.day)+'</small></div>').join('')+'</div><div class="dashboard-chart-totals"><span>Ventas: <b>'+money(days.reduce((s,d)=>s+d.sales,0))+'</b></span><span>Gastos: <b>'+money(days.reduce((s,d)=>s+d.expenses,0))+'</b></span></div>';
@@ -52,13 +58,13 @@ async function refresh(){
  const key=(location.hash.replace(/^#\/?/,'').split('/')[0]||'dashboard');if(key!=='dashboard')return;
  const cards=document.querySelectorAll('.overview-grid .metric-card');if(cards.length!==4)return;
  try{
-  const day=havanaToday(),[sales,accounts,expenses,inventory,results,activity]=await Promise.all([salesToday(),listAccounts(),expenseSummary({from:day,to:day}),inventorySummary(),resultData(day,day),dashboardData(day)]);
+  const day=havanaToday(),[sales,accounts,expenses,inventory,results,activity,dailyProducts]=await Promise.all([salesToday(),listAccounts(),expenseSummary({from:day,to:day}),inventorySummary(),resultData(day,day),dashboardData(day),dailyProductSales(day)]);
   const cash=accounts.filter(a=>a.account_type==='CASH').reduce((s,a)=>s+Number(a.balance_cents),0);
   const bank=accounts.filter(a=>a.account_type==='BANK').reduce((s,a)=>s+Number(a.balance_cents),0);
   const values=[money(sales.total),money(cash),money(bank),money(expenses.total.total_cents)];
   const notes=[Number(sales.count||0)+' ventas completadas','Cuentas activas de Caja','Cuentas activas de Transferencias','Gastos contabilizados hoy'];
   cards.forEach((card,i)=>{const v=card.querySelector('.metric-value'),n=card.querySelector('.metric-note');if(v)v.textContent=values[i];if(n)n.textContent=notes[i];});
-  const chart=document.getElementById('dashboardMovement');if(chart)chart.innerHTML=renderMovementChart(activity.days);
+  renderDailyProductSales(dailyProducts);\n  const chart=document.getElementById('dashboardMovement');if(chart)chart.innerHTML=renderMovementChart(activity.days);
   const recent=document.getElementById('dashboardActivity');if(recent)recent.innerHTML=renderActivity(activity.activities);
   const invMetrics=document.querySelector('#dashboardInventory .fm-metrics');
   if(invMetrics)invMetrics.innerHTML='<article class="fm-metric"><span>Valor estimado</span><b>'+money(inventory.total_value_cents)+'</b></article><article class="fm-metric"><span>Stock bajo</span><b>'+inventory.low_stock_count+'</b></article><article class="fm-metric"><span>Agotados</span><b>'+inventory.zero_stock_count+'</b></article>';

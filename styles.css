@@ -54,3 +54,18 @@ html,body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
 .dark .dashboard-chart-legend .sale-dot,.dark .dashboard-bar.sales-bar{background:#71c6a0}
 .dark .dashboard-chart-legend .expense-dot,.dark .dashboard-bar.expenses-bar{background:#d6a15d}
 @media(max-width:390px){.dashboard-chart-columns{gap:5px}.dashboard-activity-item{grid-template-columns:27px minmax(0,1fr) auto;gap:7px}.dashboard-activity-amount{font-size:9px}}
+
+/* Resumen diario de ventas por producto y medio de cobro */
+.dashboard-daily-sales{margin:0 0 18px;min-width:0}
+.daily-sales-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.daily-sales-totals article{display:grid;gap:7px;padding:14px;border:1px solid var(--border,#e5ebe7);border-radius:14px;background:var(--surface-soft,#f7faf8);min-width:0}
+.daily-sales-totals small{font-size:11px;color:var(--muted,#75827a)}
+.daily-sales-totals b{font-size:clamp(15px,2vw,21px);color:var(--green,#237b62);overflow-wrap:anywhere}
+.daily-sales-table-wrap{width:100%;overflow-x:auto}
+.daily-sales-table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px}
+.daily-sales-table th,.daily-sales-table td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--border,#e8ede9);white-space:nowrap}
+.daily-sales-table th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#75827a);background:var(--surface-soft,#f7faf8)}
+.daily-sales-table td:first-child{white-space:normal;min-width:145px}
+.daily-sales-table tfoot th{color:var(--text,#25352d);background:#edf5f0;font-weight:750}
+.daily-sales-note{font-size:11px;line-height:1.5;color:var(--muted,#75827a);margin:12px 0 0}
+@media(max-width:720px){.daily-sales-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.daily-sales-totals article{padding:11px}}

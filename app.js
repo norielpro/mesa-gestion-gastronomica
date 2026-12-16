@@ -36,7 +36,7 @@ function dashboardView() {
       <article class="metric-card"><div class="metric-top"><span>Saldo en banco</span><span class="metric-icon">▤</span></div><div class="metric-value">—</div><div class="metric-note">Se habilitará en la etapa 4</div></article>
       <article class="metric-card"><div class="metric-top"><span>Gastos del período</span><span class="metric-icon">↘</span></div><div class="metric-value">—</div><div class="metric-note">Consulta el módulo de gastos</div></article>
     </div>
-    <div class="dashboard-grid">
+    <section class="panel dashboard-live-panel dashboard-daily-sales"><div class="panel-head"><div><h2>Ventas del día por productos</h2><div class="panel-sub">Resumen de hoy · cantidades, importe vendido y forma de cobro</div></div><span class="phase-tag">HOY</span></div><div id="dashboardDailyProducts"><div class="dashboard-loading">Consultando productos y cobros…</div></div></section>\n    <div class="dashboard-grid">
       <section class="panel dashboard-live-panel"><div class="panel-head"><div><h2>Movimiento del negocio</h2><div class="panel-sub">Ventas y gastos de los últimos 7 días · datos de SQLite</div></div><a href="#/reportes">Ver reportes →</a></div><div id="dashboardMovement" class="dashboard-movement-content"><div class="dashboard-loading">Consultando movimientos reales…</div></div></section>
       <section class="panel dashboard-live-panel"><div class="panel-head"><div><h2>Actividad reciente</h2><div class="panel-sub">Últimas operaciones registradas en el negocio</div></div><a href="#/caja">Ver movimientos →</a></div><div id="dashboardActivity"><div class="dashboard-loading">Consultando actividad…</div></div></section>
     </div>
