@@ -28,6 +28,8 @@ def main():
         assert abs(unit_factors["LB"] - 0.45359237) < 1e-9
         assert abs(unit_factors["G"] - 0.001) < 1e-9
         assert abs(10 * unit_factors["LB"] - 4.5359237) < 1e-7
+        rounded_lb_to_kg = round(unit_factors["LB"] * 1000) / 1000
+        assert rounded_lb_to_kg == 0.454, "La conversión de libra a kg debe respetar la precisión de la unidad base"
         assert abs(1000 * unit_factors["G"] - 1) < 1e-9
         db.execute("""INSERT INTO units_of_measure(code,name,abbreviation,unit_type,decimal_places,factor_to_base)
                       VALUES('CUSTOM_SACO_TEST','Saco de 50 kg','saco','WEIGHT',3,50)""")
