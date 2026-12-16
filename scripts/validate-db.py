@@ -42,6 +42,44 @@ def main():
         custom_factor = db.execute("SELECT factor_to_base FROM units_of_measure WHERE code='CUSTOM_SACO_TEST'").fetchone()[0]
         assert abs(custom_factor / unit_factors["KG"] - 50) < 1e-9, "La equivalencia personalizada no conserva el factor indicado"
 
+        # Flujo completo: 100 lb de arroz entran como 45 359,237 g y una receta consume 250 g.
+        gram_id = db.execute("SELECT id FROM units_of_measure WHERE code='G'").fetchone()[0]
+        lb_id = db.execute("SELECT id FROM units_of_measure WHERE code='LB'").fetchone()[0]
+        portion_id = db.execute("SELECT id FROM units_of_measure WHERE code='UND'").fetchone()[0]
+        db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
+                      VALUES('Arroz de prueba',?,'INGREDIENT',0,0,0)""", (gram_id,))
+        rice_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        rice_grams = 100 * unit_factors['LB'] / unit_factors['G']
+        db.execute("""INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date)
+                      VALUES(?,'PURCHASE','IN',?,22,'2026-12-16')""", (rice_id, rice_grams))
+        db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
+                      VALUES('Congrí de prueba',?,'RESALE',0,0,500)""", (portion_id,))
+        dish_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO recipes(name,output_item_id,yield_quantity,yield_unit_id)
+                      VALUES('Congrí receta de prueba',?,10,?)""", (dish_id, portion_id))
+        recipe_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
+        db.execute("""INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id)
+                      VALUES(?,?,250,?)""", (recipe_id, rice_id, gram_id))
+        db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
+                      VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
+        rice_stock = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
+                      FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""", (rice_id, rice_id)).fetchone()[0]
+        dish_stock = db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
+                      FROM inventory_movements WHERE inventory_item_id=?""", (dish_id,)).fetchone()[0]
+        batch_cost = db.execute("SELECT total_cost_cents FROM production_batches WHERE recipe_id=?", (recipe_id,)).fetchone()[0]
+        assert abs(rice_stock - (45359.237 - 250)) < 0.001, f"Consumo en gramos incorrecto: {rice_stock}"
+        assert dish_stock == 10, f"El producto elaborado no se agregó al inventario: {dish_stock}"
+        assert batch_cost == 5500, f"Costo de producción incorrecto: {batch_cost}"
+        try:
+            db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
+                          VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
+            raise AssertionError("La producción permitió consumir más arroz del disponible")
+        except sqlite3.IntegrityError as exc:
+            assert "EXISTENCIA_INSUFICIENTE" in str(exc)
+        assert db.execute("SELECT COUNT(*) FROM production_batches WHERE recipe_id=?", (recipe_id,)).fetchone()[0] == 1
+        assert db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
+                      FROM inventory_movements WHERE inventory_item_id=?""", (dish_id,)).fetchone()[0] == 10
+
         required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions", "sales_areas", "tax_rules", "discount_rules", "sale_tax_lines"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         missing = required - present
