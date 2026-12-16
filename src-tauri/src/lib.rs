@@ -285,8 +285,8 @@ fn get_license_request() -> Result<String, String> {
 
 #[tauri::command]
 fn activate_license(license_json: String, app: tauri::AppHandle) -> Result<(), String> {
-    licensing::activate_license(&app, &license_json)?;
-    // El siguiente arranque inicializa también el servidor LAN y los respaldos.
-    app.exit(0);
-    Ok(())
+    // Se guarda la licencia sin cerrar la ventana antes de que la interfaz
+    // pueda mostrar la confirmación. El usuario reinicia la app para que,
+    // si estaba vencida la prueba, se inicien también LAN y los respaldos.
+    licensing::activate_license(&app, &license_json)
 }
