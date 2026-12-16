@@ -15,7 +15,7 @@ export async function refreshLanCatalog(db) {
     FROM inventory_items i
     JOIN units_of_measure u ON u.id=i.unit_id
     LEFT JOIN inventory_categories c ON c.id=i.category_id
-    WHERE i.is_active=1 AND i.sale_price_cents>0
+    WHERE i.is_active=1 AND i.item_type<>'INGREDIENT' AND i.sale_price_cents>0
       AND (i.opening_quantity + COALESCE((
         SELECT SUM(CASE m.direction WHEN 'IN' THEN m.quantity ELSE -m.quantity END)
         FROM inventory_movements m WHERE m.inventory_item_id=i.id
