@@ -8,7 +8,7 @@ const STOCK_SQL="i.opening_quantity+COALESCE(SUM(CASE m.direction WHEN 'IN' THEN
 export async function listInventoryCategories(){const x=await db();return x.select('SELECT id,name FROM inventory_categories WHERE is_active=1 ORDER BY name');}
 export async function listUnits(){const x=await db();return x.select('SELECT id,code,name,abbreviation,unit_type,decimal_places,factor_to_base FROM units_of_measure WHERE is_active=1 ORDER BY name');}
 export async function createCustomUnit({name,abbreviation,unitType,decimalPlaces=3,factorToBase=1}){
- const x=await db(),n=String(name||'').trim(),a=String(abbreviation||'').trim(),factor=Number(factorToBase),places=Number(decimalPlaces);
+ const x=await db(),n=String(name||'').trim(),a=String(abbreviation||'').trim(),factor=Number(String(factorToBase).replace(',','.')),places=Number(decimalPlaces);
  if(n.length<2||!a)throw Error('Escribe el nombre y la abreviatura de la unidad.');
  if(!['COUNT','WEIGHT','VOLUME','LENGTH','OTHER'].includes(unitType))throw Error('Selecciona un tipo de unidad válido.');
  if(!Number.isFinite(factor)||factor<=0)throw Error('La equivalencia debe ser mayor que cero.');
