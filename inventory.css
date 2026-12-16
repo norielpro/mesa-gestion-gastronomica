@@ -8,3 +8,5 @@
 .inv-stock-unit{display:block;margin-top:4px;font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.2px}
 .inv-stock-min{font-weight:750;font-variant-numeric:tabular-nums}
 .inv-table-wrap td.inv-quantity .inv-stock-unit{white-space:nowrap}
+
+.inv-unit-select{display:flex;align-items:center;gap:7px}.inv-unit-select select{flex:1;min-width:0}.inv-unit-select button{white-space:nowrap;padding:9px 10px;font-size:10px}@media(max-width:560px){.inv-unit-select{align-items:stretch;flex-direction:column}.inv-unit-select button{width:100%}}

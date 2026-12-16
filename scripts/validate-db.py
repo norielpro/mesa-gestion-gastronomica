@@ -20,6 +20,21 @@ def main():
         db.executescript((MIGRATIONS / "005_cash_register.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "006_product_images.sql").read_text(encoding="utf-8"))
         db.executescript((MIGRATIONS / "007_commercial_settings.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "008_remove_salon_financial_account.sql").read_text(encoding="utf-8"))
+        db.executescript((MIGRATIONS / "009_unit_conversions.sql").read_text(encoding="utf-8"))
+
+        # Conversión entre unidades: 1 libra = 0.45359237 kg; 1000 g = 1 kg.
+        unit_factors = {r["code"]: r["factor_to_base"] for r in db.execute("SELECT code,factor_to_base FROM units_of_measure")}
+        assert abs(unit_factors["LB"] - 0.45359237) < 1e-9
+        assert abs(unit_factors["G"] - 0.001) < 1e-9
+        assert abs(10 * unit_factors["LB"] - 4.5359237) < 1e-7
+        rounded_lb_to_kg = round(unit_factors["LB"] * 1000) / 1000
+        assert rounded_lb_to_kg == 0.454, "La conversión de libra a kg debe respetar la precisión de la unidad base"
+        assert abs(1000 * unit_factors["G"] - 1) < 1e-9
+        db.execute("""INSERT INTO units_of_measure(code,name,abbreviation,unit_type,decimal_places,factor_to_base)
+                      VALUES('CUSTOM_SACO_TEST','Saco de 50 kg','saco','WEIGHT',3,50)""")
+        custom_factor = db.execute("SELECT factor_to_base FROM units_of_measure WHERE code='CUSTOM_SACO_TEST'").fetchone()[0]
+        assert abs(custom_factor / unit_factors["KG"] - 50) < 1e-9, "La equivalencia personalizada no conserva el factor indicado"
 
         required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions", "sales_areas", "tax_rules", "discount_rules", "sale_tax_lines"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -148,7 +163,7 @@ def main():
 
         integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
         assert integrity == "ok", f"Integridad SQLite: {integrity}"
-        print("OK: migraciones 001–007, áreas, impuestos y descuentos configurables, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
+        print("OK: migraciones 001–009, conversiones de libras/kg y unidades personalizables, áreas, impuestos y descuentos configurables, turnos de caja, imágenes de productos, idempotencia LAN, venta LAN integrada (inventario/cobro/auditoría), Kardex de útiles, bloqueo de saldo negativo, pago de obligaciones y PRAGMA integrity_check.")
         return 0
     finally:
         db.close()

@@ -6,13 +6,23 @@ const num=v=>Number(v);
 async function db(){const r=await initializeDatabase();if(!r.available)throw Error('El inventario funciona en la aplicación de escritorio, donde SQLite guarda los datos localmente.');return r.db;}
 const STOCK_SQL="i.opening_quantity+COALESCE(SUM(CASE m.direction WHEN 'IN' THEN m.quantity ELSE -m.quantity END),0)";
 export async function listInventoryCategories(){const x=await db();return x.select('SELECT id,name FROM inventory_categories WHERE is_active=1 ORDER BY name');}
-export async function listUnits(){const x=await db();return x.select('SELECT id,code,name,abbreviation,decimal_places FROM units_of_measure WHERE is_active=1 ORDER BY name');}
+export async function listUnits(){const x=await db();return x.select('SELECT id,code,name,abbreviation,unit_type,decimal_places,factor_to_base FROM units_of_measure WHERE is_active=1 ORDER BY name');}
+export async function createCustomUnit({name,abbreviation,unitType,decimalPlaces=3,factorToBase=1}){
+ const x=await db(),n=String(name||'').trim(),a=String(abbreviation||'').trim(),factor=Number(String(factorToBase).replace(',','.')),places=Number(decimalPlaces);
+ if(n.length<2||!a)throw Error('Escribe el nombre y la abreviatura de la unidad.');
+ if(!['COUNT','WEIGHT','VOLUME','LENGTH','OTHER'].includes(unitType))throw Error('Selecciona un tipo de unidad válido.');
+ if(!Number.isFinite(factor)||factor<=0)throw Error('La equivalencia debe ser mayor que cero.');
+ if(!Number.isInteger(places)||places<0||places>4)throw Error('Los decimales deben estar entre 0 y 4.');
+ const code='CUSTOM_'+n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24)+'_'+Date.now().toString(36).toUpperCase();
+ await x.execute('INSERT INTO units_of_measure(code,name,abbreviation,unit_type,decimal_places,factor_to_base) VALUES($1,$2,$3,$4,$5,$6)',[code,n,a,unitType,places,factor]);
+ return (await x.select('SELECT id,code,name,abbreviation,unit_type,decimal_places,factor_to_base FROM units_of_measure WHERE code=$1',[code]))[0];
+}
 export async function listInventoryItems({activeOnly=true,categoryId=null,search=''}={}){
  const x=await db(),where=[],args=[];
  if(activeOnly)where.push('i.is_active=1');
  if(categoryId){args.push(categoryId);where.push('i.category_id=$'+args.length);}
  if(search.trim()){args.push('%'+search.trim()+'%');where.push("(i.name LIKE $"+args.length+" OR COALESCE(i.sku,'') LIKE $"+args.length+")");}
- return x.select(`SELECT i.id,i.sku,i.name,i.description,i.category_id,c.name category_name,i.unit_id,u.name unit_name,u.abbreviation unit_abbreviation,u.decimal_places,i.item_type,i.minimum_stock,i.current_cost_cents,i.sale_price_cents,i.is_active,i.notes,
+ return x.select(`SELECT i.id,i.sku,i.name,i.description,i.category_id,c.name category_name,i.unit_id,u.name unit_name,u.abbreviation unit_abbreviation,u.unit_type,u.factor_to_base,u.decimal_places,i.item_type,i.minimum_stock,i.current_cost_cents,i.sale_price_cents,i.is_active,i.notes,
  ${STOCK_SQL} current_stock,
  CAST(ROUND((${STOCK_SQL})*i.current_cost_cents) AS INTEGER) stock_value_cents
  FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id LEFT JOIN inventory_categories c ON c.id=i.category_id
@@ -64,20 +74,27 @@ export async function updateInventoryItem({id,sku,name,description,categoryId,un
  [String(sku||'').trim()||null,n,String(description||'').trim()||null,categoryId||null,unitId,itemType,min,price,String(notes||'').trim()||null,isActive?1:0,id]);
  await refreshLanCatalog(x).catch(()=>{});
 }
-export async function addInventoryMovement({itemId,direction,movementType,quantity,unitCost=0,date,notes=''}){
+export async function addInventoryMovement({itemId,direction,movementType,quantity,unitId=null,unitCost=0,date,notes=''}){
  const x=await db(),q=num(quantity),cost=Math.round(num(unitCost)*100);
  if(!itemId||!Number.isFinite(q)||q<=0)throw Error('Selecciona un insumo e introduce una cantidad mayor que cero.');
  if(!['IN','OUT'].includes(direction))throw Error('Tipo de movimiento no válido.');
  const allowed=direction==='IN'?['PURCHASE','ADJUSTMENT_IN','RETURN']:['ADJUSTMENT_OUT','WASTE','PRODUCTION_OUT'];
  if(!allowed.includes(movementType))throw Error('El tipo de movimiento no corresponde a la entrada o salida.');
  if(cost<0||!Number.isFinite(cost))throw Error('El costo unitario no es válido.');
- const item=await x.select('SELECT i.id,u.decimal_places FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id WHERE i.id=$1 AND i.is_active=1',[itemId]);
+ const item=await x.select('SELECT i.id,u.id base_unit_id,u.unit_type base_unit_type,u.factor_to_base base_factor,u.decimal_places FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id WHERE i.id=$1 AND i.is_active=1',[itemId]);
  if(!item.length)throw Error('El insumo no existe o está inactivo.');
- const precision=10**Number(item[0].decimal_places);
- if(Math.abs(q*precision-Math.round(q*precision))>1e-7)throw Error('La cantidad supera los decimales permitidos por la unidad.');
+ const inputUnit=unitId?await x.select('SELECT id,name,abbreviation,unit_type,factor_to_base,decimal_places FROM units_of_measure WHERE id=$1 AND is_active=1',[unitId]):[];
+ if(unitId&&!inputUnit.length)throw Error('La unidad seleccionada no está activa.');
+ const selected=inputUnit[0]||{id:item[0].base_unit_id,name:'',abbreviation:'',unit_type:item[0].base_unit_type,factor_to_base:item[0].base_factor,decimal_places:item[0].decimal_places};
+ if(selected.unit_type!==item[0].base_unit_type)throw Error('La unidad de entrada debe pertenecer al mismo tipo de medida que la unidad base del producto.');
+ const ratio=Number(selected.factor_to_base)/Number(item[0].base_factor),baseCost=ratio>0?cost/ratio:cost;
+ const inputPrecision=10**Number(selected.decimal_places);
+ if(Math.abs(q*inputPrecision-Math.round(q*inputPrecision))>1e-7)throw Error('La cantidad supera los decimales permitidos por la unidad de entrada.');
+ const precision=10**Number(item[0].decimal_places),baseQuantity=Math.round(q*ratio*precision)/precision;
+ if(baseQuantity<=0)throw Error('La cantidad es demasiado pequeña para la precisión de la unidad base.');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||today()))throw Error('La fecha no es válida.');
  const r=await x.execute(`INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date,notes,allow_negative)
- VALUES($1,$2,$3,$4,$5,$6,$7,0)`,[itemId,movementType,direction,q,cost,date||today(),String(notes||'').trim()||null]);
+ VALUES($1,$2,$3,$4,$5,$6,$7,0)`,[itemId,movementType,direction,baseQuantity,Math.round(baseCost),date||today(),[String(notes||'').trim(),unitId&&Number(unitId)!==Number(item[0].base_unit_id)?('Cantidad introducida: '+q+' '+selected.abbreviation+'; convertida a '+baseQuantity.toFixed(4)+' '+(await x.select('SELECT abbreviation FROM units_of_measure WHERE id=$1',[item[0].base_unit_id]))[0].abbreviation):''].filter(Boolean).join(' · ')||null]);
  await refreshLanCatalog(x).catch(()=>{});
  return r.lastInsertId;
 }

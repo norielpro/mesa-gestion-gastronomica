@@ -15,7 +15,7 @@ jobs:
       - name: Descargar los dos instaladores
         uses: actions/download-artifact@v8
         with:
-          name: Contabilidad-MenuCraft-Windows-0.9.5-Dos-Instaladores
+          name: Contabilidad-MenuCraft-Windows-0.9.6-Dos-Instaladores
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
@@ -42,10 +42,10 @@ jobs:
           TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          NOTES="Contabilidad MenuCraft 0.9.5 para Windows. Incluye cuatro paquetes: MenuCraft-Ligero.exe y .msi (WebView2 se descarga si falta); MenuCraft-Offline.exe y .msi (instalador offline de WebView2 incluido). La aplicación requiere una licencia firmada por equipo; activación y uso offline. Incluye protección Ed25519."
-          if gh release view v0.9.5 >/dev/null 2>&1; then
-            gh release edit v0.9.5 --title "Contabilidad MenuCraft 0.9.5" --notes "$NOTES"
+          NOTES="Contabilidad MenuCraft 0.9.6 para Windows. Incluye cuatro paquetes: MenuCraft-Ligero.exe y .msi (WebView2 se descarga si falta); MenuCraft-Offline.exe y .msi (instalador offline de WebView2 incluido). La aplicación requiere una licencia firmada por equipo; activación y uso offline. Incluye protección Ed25519."
+          if gh release view v0.9.6 >/dev/null 2>&1; then
+            gh release edit v0.9.6 --title "Contabilidad MenuCraft 0.9.6" --notes "$NOTES"
           else
-            gh release create v0.9.5 --title "Contabilidad MenuCraft 0.9.5" --notes "$NOTES" --target "$TARGET_SHA"
+            gh release create v0.9.6 --title "Contabilidad MenuCraft 0.9.6" --notes "$NOTES" --target "$TARGET_SHA"
           fi
-          gh release upload v0.9.5 release-upload/* --clobber
+          gh release upload v0.9.6 release-upload/* --clobber
