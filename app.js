@@ -44,23 +44,75 @@ function dashboardView() {
 }
 
 async function bindLicenseSettings(){
- const statusNode=document.getElementById('licenseSettingsStatus'),badge=document.getElementById('licenseSettingsBadge'),input=document.getElementById('settingsLicenseFile'),paste=document.getElementById('settingsLicenseText'),button=document.getElementById('settingsActivateLicense'),message=document.getElementById('settingsLicenseMessage'),request=document.getElementById('licenseRequestSettings'),copy=document.getElementById('copyLicenseRequestSettings');
- if(!statusNode||!window.__TAURI_INTERNALS__)return;
+ const statusNode=document.getElementById('licenseSettingsStatus');
+ const badge=document.getElementById('licenseSettingsBadge');
+ const input=document.getElementById('settingsLicenseFile');
+ const paste=document.getElementById('settingsLicenseText');
+ const button=document.getElementById('settingsActivateLicense');
+ const message=document.getElementById('settingsLicenseMessage');
+ const request=document.getElementById('licenseRequestSettings');
+ const copy=document.getElementById('copyLicenseRequestSettings');
+ if(!statusNode||!badge||!button||!message)return;
+ if(!window.__TAURI_INTERNALS__){
+  badge.textContent='Solo escritorio';
+  statusNode.textContent='La activación de licencias se realiza desde la aplicación instalada en Windows.';
+  return;
+ }
+ const showStatus=status=>{
+  if(status.is_trial&&status.activated){
+   badge.textContent='Prueba gratuita';
+   statusNode.innerHTML='<strong>'+status.trial_days_remaining+' días restantes</strong><p class="panel-sub">Prueba automática de 30 días. Todas las funciones están disponibles durante este período.</p>';
+  }else if(status.activated){
+   badge.textContent='Activada';
+   statusNode.innerHTML='<strong>Licencia comercial activa</strong><p class="panel-sub">Cliente: '+String(status.customer||'').replace(/[&<>"]/g,'')+'</p>';
+  }else{
+   badge.textContent='Requiere activación';
+   statusNode.textContent=status.reason||'Activa una licencia comercial para continuar.';
+  }
+ };
  try{
   const status=await invoke('get_license_status');
-  if(status.is_trial&&status.activated){badge.textContent='Prueba gratuita';statusNode.innerHTML='<strong>'+status.trial_days_remaining+' días restantes</strong><p class="panel-sub">La prueba comenzó automáticamente en esta computadora y permite utilizar todas las funciones.</p>';}
-  else if(status.activated){badge.textContent='Activada';statusNode.innerHTML='<strong>Licencia comercial activa</strong><p class="panel-sub">Cliente: '+String(status.customer||'').replace(/[&<>"]/g,'')+'</p>';}
-  else{badge.textContent='Requiere activación';statusNode.textContent=status.reason||'Activa una licencia comercial para continuar.';}
-  if(request){request.value=await invoke('get_license_request');}
- }catch(error){badge.textContent='Error';statusNode.textContent=String(error);if(request)request.value='No se pudo generar el código: '+String(error);}
- copy?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(request.value);copy.textContent='Código copiado';}catch(error){request.focus();request.select();document.execCommand('copy');copy.textContent='Código copiado';}});
- button.addEventListener('click',async()=>{
-  const file=input.files&&input.files[0],licenseText=paste?.value?.trim()||(file?await file.text():'');
-  if(!licenseText){message.textContent='Selecciona el archivo .license o pega el contenido de la licencia.';return;}
-  button.disabled=true;message.textContent='Verificando firma y equipo…';
-  try{await invoke('activate_license',{licenseJson:licenseText});message.textContent='Licencia válida. MenuCraft se cerrará para completar la activación. Vuelve a abrir la aplicación.';}
-  catch(error){message.textContent=String(error?.message||error);button.disabled=false;}
- });
+  showStatus(status);
+ }catch(error){
+  badge.textContent='No disponible';
+  statusNode.textContent='No se pudo consultar la licencia: '+String(error?.message||error);
+ }
+ if(request){
+  try{request.value=await invoke('get_license_request');}
+  catch(error){request.value='No se pudo generar el código de solicitud: '+String(error?.message||error);}
+ }
+ if(copy&&!copy.dataset.bound){
+  copy.dataset.bound='1';
+  copy.addEventListener('click',async()=>{
+   if(!request?.value){message.textContent='No hay código de solicitud para copiar.';return;}
+   try{await navigator.clipboard.writeText(request.value);}
+   catch(error){request.focus();request.select();document.execCommand('copy');}
+   copy.textContent='Código copiado';
+  });
+ }
+ if(!button.dataset.bound){
+  button.dataset.bound='1';
+  button.addEventListener('click',async()=>{
+   let licenseText=paste?.value?.trim()||'';
+   if(!licenseText&&input?.files?.[0]){
+    try{licenseText=await input.files[0].text();}
+    catch(error){message.textContent='No se pudo leer el archivo seleccionado.';return;}
+   }
+   if(!licenseText){message.textContent='Selecciona el archivo .license o pega el contenido completo de la licencia.';return;}
+   button.disabled=true;
+   message.textContent='Verificando firma digital y computadora…';
+   try{
+    await invoke('activate_license',{licenseJson:licenseText});
+    const updated=await invoke('get_license_status');
+    showStatus(updated);
+    message.textContent='Licencia guardada y verificada correctamente. Cierra MenuCraft y vuelve a abrirlo para iniciar todos los servicios con la licencia comercial.';
+    if(paste)paste.value='';
+    if(input)input.value='';
+   }catch(error){
+    message.textContent='No se pudo activar la licencia: '+String(error?.message||error);
+   }finally{button.disabled=false;}
+  });
+ }
 }
 
 function configurationView() {
@@ -272,7 +324,7 @@ function showLicenseGate(requestCode, errorMessage = '') {
     try {
       const contents = await file.text();
       await invoke('activate_license', { licenseJson: contents });
-      message.textContent = 'Licencia aceptada. Reinicia MenuCraft para completar la activación.';
+      message.textContent = 'Licencia guardada y verificada. Cierra MenuCraft y vuelve a abrirlo para completar la activación.';
     } catch (error) {
       message.textContent = String(error?.message || error);
       button.disabled = false; button.textContent = 'Activar MenuCraft';
