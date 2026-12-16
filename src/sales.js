@@ -65,24 +65,36 @@ export async function saveSale({items,discount,discountRuleId,areaId,paymentMeth
  }catch(e){if(id)try{await x.execute("UPDATE sales SET status='CANCELLED' WHERE id=$1 AND status IN ('DRAFT','COMPLETED')",[id]);}catch{}throw e;}
 }
 
-/** Resumen histórico por producto para un día concreto.
- * Las ventas y sus líneas ya quedan persistidas en SQLite; el informe se reconstruye
- * desde esos registros, por lo que no depende de mantener una pantalla abierta. */
+/** Resumen del día por producto y forma de cobro.
+ * El importe cobrado de cada venta se distribuye proporcionalmente entre sus líneas,
+ * para que los subtotales por producto sumen exactamente el cobro real de la operación. */
 export async function dailyProductSales(day=stamp().slice(0,10)){
- if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
  const x=await db();
  const rows=await x.select(`
-  SELECT COALESCE(i.id,0) product_id,si.item_name_snapshot product_name,
+  SELECT si.item_name_snapshot product_name,
+         COALESCE(u.abbreviation,'') unit,
          SUM(si.quantity) quantity_sold,
-         SUM(si.line_total_cents) amount_cents,
+         SUM(si.line_total_cents) sold_cents,
+         SUM(CASE WHEN p.payment_method='CASH' THEN ROUND(1.0*si.line_total_cents*p.amount_cents/NULLIF(s.total_cents,0)) ELSE 0 END) cash_cents,
+         SUM(CASE WHEN p.payment_method='BANK_TRANSFER' THEN ROUND(1.0*si.line_total_cents*p.amount_cents/NULLIF(s.total_cents,0)) ELSE 0 END) transfer_cents,
          COUNT(DISTINCT s.id) sale_count
   FROM sales s
   JOIN sale_items si ON si.sale_id=s.id
   LEFT JOIN inventory_items i ON i.id=si.inventory_item_id
+  LEFT JOIN units_of_measure u ON u.id=i.unit_id
+  LEFT JOIN sale_payments p ON p.sale_id=s.id AND p.status='POSTED'
   WHERE s.status='COMPLETED' AND substr(s.sold_at,1,10)=$1
-  GROUP BY COALESCE(i.id,0),si.item_name_snapshot
-  ORDER BY amount_cents DESC,product_name COLLATE NOCASE
+  GROUP BY si.item_name_snapshot,COALESCE(u.abbreviation,'')
+  ORDER BY sold_cents DESC,product_name COLLATE NOCASE
  `,[day]);
- const totals=rows.reduce((a,r)=>({quantity:a.quantity+Number(r.quantity_sold||0),amount:a.amount+Number(r.amount_cents||0)}),{quantity:0,amount:0});
- return {day,rows,productCount:rows.length,quantity:totals.quantity,amount:totals.amount};
+ const paid=await x.select(`
+  SELECT COALESCE(SUM(CASE WHEN payment_method='CASH' THEN amount_cents ELSE 0 END),0) cash_cents,
+         COALESCE(SUM(CASE WHEN payment_method='BANK_TRANSFER' THEN amount_cents ELSE 0 END),0) transfer_cents,
+         COALESCE(SUM(amount_cents),0) received_cents
+  FROM sale_payments p JOIN sales s ON s.id=p.sale_id
+  WHERE p.status='POSTED' AND s.status='COMPLETED' AND substr(s.sold_at,1,10)=$1
+ `,[day]);
+ const totals=rows.reduce((a,r)=>({quantity:a.quantity+Number(r.quantity_sold||0),sold:a.sold+Number(r.sold_cents||0),cash:a.cash+Number(r.cash_cents||0),transfer:a.transfer+Number(r.transfer_cents||0)}),{quantity:0,sold:0,cash:0,transfer:0});
+ return {day,rows,productCount:rows.length,quantity:totals.quantity,sold:totals.sold,cash:totals.cash,transfer:totals.transfer,received:Number(paid[0]?.received_cents||0)};
 }
