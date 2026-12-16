@@ -68,6 +68,12 @@ pub fn run() {
             sql: include_str!("../migrations/009_unit_conversions.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 10,
+            description: "modalidades del negocio, recetas y producción",
+            sql: include_str!("../migrations/010_business_modes_recipes_production.sql"),
+            kind: MigrationKind::Up,
+        },
     ];
 
     tauri::Builder::default()
