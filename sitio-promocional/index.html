@@ -143,12 +143,38 @@ h1 span{color:var(--green)}
 .download-check{background:#e1f0e5;color:var(--green)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
+
+/* Centro de ayuda: guía práctica para aprender a utilizar MenuCraft */
+.help-area{background:#f5f7f6;padding:86px 0}
+.help-toolbar{max-width:760px;margin:0 auto 30px;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 14px;box-shadow:0 8px 25px rgba(24,42,41,.05)}
+.help-toolbar span{font-size:20px;color:var(--green)}
+.help-toolbar input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;min-height:38px}
+.help-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
+.help-card{background:#fff;border:1px solid var(--line);border-radius:17px;padding:22px 24px;box-shadow:0 8px 25px rgba(24,42,41,.035)}
+.help-card[hidden]{display:none}
+.help-card summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:15px;color:var(--navy);font-weight:800;font-size:16px}
+.help-card summary::-webkit-details-marker{display:none}
+.help-card summary:after{content:"+";color:var(--green);font-size:22px;font-weight:500}
+.help-card[open] summary:after{content:"−"}
+.help-icon{display:inline-grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:var(--app-green-soft);color:var(--green);margin-right:10px}
+.help-title{display:flex;align-items:center}
+.help-card p,.help-card li{font-size:13px;line-height:1.75;color:#68747f}
+.help-card ol,.help-card ul{padding-left:20px;margin:15px 0 2px}
+.help-card li{padding:3px 0}
+.help-card strong{color:var(--navy)}
+.help-tip{margin-top:25px;padding:19px 22px;border-radius:14px;background:#eaf5f0;color:#45675a;font-size:13px;line-height:1.7}
+.help-tip strong{color:var(--green)}
+.help-empty{display:none;text-align:center;color:var(--muted);font-size:13px;padding:25px}
+.help-empty.show{display:block}
+.help-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:28px}
+@media(max-width:700px){.help-area{padding:60px 0}.help-grid{grid-template-columns:1fr}.help-card{padding:19px}.help-toolbar{margin-bottom:20px}}
+
 </style>
 </head>
 <body>
 <header class="topbar"><div class="wrap nav">
 <a class="brand" href="#inicio" aria-label="Contabilidad MenuCraft, inicio"><span class="brandmark">▦</span><span>Contabilidad <em>MenuCraft</em></span></a>
-<nav class="navlinks" aria-label="Navegación principal"><a href="#funciones">Funciones</a><a href="#descargar">Descargar</a><a href="#precios">Precios</a><a href="#como-funciona">Cómo funciona</a><a href="#preguntas">Preguntas</a></nav>
+<nav class="navlinks" aria-label="Navegación principal"><a href="#funciones">Funciones</a><a href="#descargar">Descargar</a><a href="#precios">Precios</a><a href="#como-funciona">Cómo funciona</a><a href="#ayuda">Ayuda</a><a href="#preguntas">Preguntas</a></nav>
 <a class="btn" href="#demo">Solicitar demostración <span>↗</span></a>
 </div></header>
 <main>
@@ -184,6 +210,53 @@ h1 span{color:var(--green)}
 </div></section>
 <section class="section white" id="como-funciona"><div class="wrap"><div class="section-head"><div class="eyebrow">Empieza con claridad</div><h2>Un flujo de trabajo fácil de entender.</h2><p>La gestión diaria se organiza en pasos prácticos.</p></div><div class="steps"><article class="step"><div class="stepnum">PASO 01</div><h3>Organiza tu negocio</h3><p>Configura tus áreas de venta, cuentas, productos, unidades e inventario.</p></article><article class="step"><div class="stepnum">PASO 02</div><h3>Registra la actividad</h3><p>Abre la caja, registra ventas y gastos, controla movimientos y actualiza existencias.</p></article><article class="step"><div class="stepnum">PASO 03</div><h3>Consulta y decide</h3><p>Revisa el resumen, la actividad reciente y los reportes disponibles para conocer mejor tu operación.</p></article></div></div></section>
 
+
+<section class="help-area" id="ayuda"><div class="wrap">
+<div class="section-head"><div class="eyebrow">Centro de ayuda MenuCraft</div><h2>Aprende a utilizar tu aplicación.</h2><p>Una guía práctica para comenzar, registrar las operaciones y mantener organizada la información de tu negocio. Abre cada tema para ver los pasos.</p></div>
+<label class="help-toolbar"><span aria-hidden="true">⌕</span><input id="helpSearch" type="search" placeholder="Buscar ayuda: caja, ventas, inventario, vendedores…" aria-label="Buscar en el centro de ayuda"></label>
+<div class="help-grid" id="helpGrid">
+<details class="help-card" open data-help="primeros pasos configurar negocio comenzar instalación primera vez">
+<summary><span class="help-title"><span class="help-icon">①</span>Primeros pasos</span></summary>
+<p>Prepara MenuCraft antes de registrar las operaciones de tu negocio.</p><ol><li>Instala y abre MenuCraft en la computadora principal.</li><li>Entra en <strong>Configuración</strong> y completa la información del negocio.</li><li>Revisa las cuentas y configura las áreas donde realizas las ventas.</li><li>Agrega los productos que ofrecerás y organiza sus precios y unidades.</li><li>Comprueba que la información esté correcta antes de comenzar a operar.</li></ol>
+</details>
+<details class="help-card" data-help="caja abrir jornada apertura efectivo transferencia caja transferencias">
+<summary><span class="help-title"><span class="help-icon">▣</span>Caja y transferencias</span></summary>
+<p>Utiliza este módulo para controlar el dinero que entra y sale del negocio.</p><ol><li>Antes de registrar ventas, realiza la apertura de la jornada y de la caja cuando la aplicación lo solicite.</li><li>Selecciona la cuenta correspondiente al movimiento.</li><li>Registra entradas y salidas con su concepto y datos solicitados.</li><li>Identifica correctamente los cobros en efectivo y por transferencia.</li><li>Al terminar, revisa los movimientos y realiza el cierre correspondiente.</li></ol>
+</details>
+<details class="help-card" data-help="ventas registrar venta producto area efectivo transferencia comprobante">
+<summary><span class="help-title"><span class="help-icon">↗</span>Registrar y revisar ventas</span></summary>
+<p>Registra cada operación con sus productos y forma de cobro.</p><ol><li>Abre el módulo <strong>Ventas</strong> en la computadora o utiliza el punto de venta móvil si está configurado.</li><li>Selecciona los productos, cantidades y área donde se realizó la venta.</li><li>Indica cómo se recibió el dinero: efectivo o transferencia.</li><li>Revisa los detalles antes de confirmar la operación.</li><li>Consulta el historial de ventas y el resumen diario para comprobar los importes.</li></ol>
+</details>
+<details class="help-card" data-help="inventario insumos existencias compras libras kilogramos unidades kardex">
+<summary><span class="help-title"><span class="help-icon">▤</span>Productos e inventario</span></summary>
+<p>Mantén actualizadas las existencias y los costos de los productos e insumos.</p><ol><li>Registra cada producto o insumo con su nombre y unidad de medida.</li><li>Al recibir mercancía, registra la entrada con la cantidad y el costo correspondientes.</li><li>Utiliza la unidad adecuada: libras, kilogramos, unidades u otra que hayas definido.</li><li>Revisa las existencias y los movimientos para detectar diferencias.</li><li>Configura niveles mínimos para prestar atención a los productos que necesitan reposición.</li></ol>
+</details>
+<details class="help-card" data-help="gastos registrar egresos conceptos">
+<summary><span class="help-title"><span class="help-icon">↘</span>Registrar gastos</span></summary>
+<p>Registra los gastos del negocio para mantener un seguimiento claro.</p><ol><li>Entra en <strong>Gastos</strong>.</li><li>Selecciona o crea el concepto que corresponda.</li><li>Introduce el importe, la fecha y los datos que solicita el formulario.</li><li>Selecciona la cuenta desde la que se realizó el pago cuando corresponda.</li><li>Revisa el historial para comprobar los registros.</li></ol>
+</details>
+<details class="help-card" data-help="vendedores telefono móvil wifi qr red local conectar">
+<summary><span class="help-title"><span class="help-icon">⌁</span>Conectar vendedores por Wi-Fi</span></summary>
+<p>Los teléfonos de los vendedores se conectan a la computadora principal mediante la misma red Wi-Fi local.</p><ol><li>Conecta la computadora y los teléfonos a la misma red Wi-Fi.</li><li>En MenuCraft abre <strong>Wi-Fi y vendedores</strong> y consulta la dirección y el código QR que muestra la aplicación.</li><li>Abre el acceso desde el teléfono y entra con las credenciales del vendedor creado por el administrador.</li><li>El vendedor podrá trabajar con los productos disponibles para la venta.</li><li>Si el teléfono no conecta, revisa que la red sea la misma y que el Firewall de Windows permita MenuCraft en redes privadas.</li></ol>
+</details>
+<details class="help-card" data-help="reportes resumen resultados balance actividad reciente">
+<summary><span class="help-title"><span class="help-icon">▥</span>Resumen y reportes</span></summary>
+<p>Consulta la información registrada para conocer el movimiento del negocio.</p><ol><li>En <strong>Resumen</strong> revisa las ventas del día, los productos vendidos y la distribución de cobros en efectivo y transferencias.</li><li>En <strong>Reportes</strong> consulta la información disponible por período.</li><li>Revisa el estado de resultados para comparar ingresos, costos y gastos.</li><li>Utiliza las vistas de vendedores para consultar la actividad individual.</li><li>Exporta o imprime los reportes cuando necesites conservarlos o compartirlos.</li></ol>
+</details>
+<details class="help-card" data-help="licencia prueba 30 días activar archivo licencia solicitud">
+<summary><span class="help-title"><span class="help-icon">✓</span>Prueba y activación de licencia</span></summary>
+<p>La prueba comienza automáticamente al iniciar la aplicación por primera vez.</p><ol><li>Durante los primeros 30 días puedes utilizar la aplicación en período de prueba.</li><li>Para introducir una licencia, abre <strong>Configuración → Licencia de MenuCraft</strong>.</li><li>Selecciona el archivo <strong>.license</strong> que recibiste o pega su contenido en el campo correspondiente.</li><li>Si necesitas una licencia, utiliza el código de solicitud que muestra la aplicación y envíalo al soporte.</li><li>Después de activar, cierra y vuelve a abrir MenuCraft.</li></ol>
+</details>
+<details class="help-card" data-help="respaldo copia seguridad restaurar base datos sqlite">
+<summary><span class="help-title"><span class="help-icon">⛨</span>Copias de seguridad y datos</span></summary>
+<p>La información se guarda localmente en la computadora principal.</p><ol><li>Entra en <strong>Configuración</strong> y localiza las opciones de respaldo y restauración.</li><li>Realiza copias de seguridad periódicas, especialmente antes de cambios importantes.</li><li>Guarda una copia adicional en otro dispositivo o ubicación segura.</li><li>No elimines manualmente los archivos de datos de MenuCraft.</li><li>Antes de restaurar una copia, asegúrate de seleccionar el respaldo correcto.</li></ol>
+</details>
+</div>
+<p class="help-empty" id="helpEmpty">No encontramos un tema con esa búsqueda. Prueba con otra palabra.</p>
+<div class="help-tip"><strong>Consejo:</strong> utiliza la misma computadora como equipo principal para conservar la base de datos y conectar los teléfonos de vendedores. La conexión de los teléfonos se realiza por la red local; no sustituye las copias de seguridad.</div>
+<div class="help-actions"><a class="btn dark" href="https://wa.me/5353044022?text=Hola%2C%20necesito%20ayuda%20para%20utilizar%20Contabilidad%20MenuCraft" target="_blank" rel="noopener">Necesito ayuda personalizada ↗</a><a class="btn outline" href="#descargar">Ir a descargas</a></div>
+</div></section>
+
 <section class="section white" id="precios"><div class="wrap"><div class="section-head"><div class="eyebrow">Planes y licencias</div><h2>Elige cómo quieres utilizar MenuCraft.</h2><p>Dos formas de adquirir tu licencia. En ambas, la instalación y la capacitación inicial se abonan una sola vez.</p></div>
 <div class="pricing-grid">
 <article class="price-card featured"><span class="price-tag">Actualizaciones incluidas</span><h3>Licencia por suscripción</h3><p class="price-intro">Una cuota baja para mantener tu aplicación al día y recibir las nuevas versiones.</p><div class="price-main">1.000 <small>CUP / mes</small></div><div class="price-note">También puedes pagar por adelantado y ahorrar.</div>
@@ -208,5 +281,7 @@ h1 span{color:var(--green)}
 <section class="section" id="demo"><div class="wrap"><div class="cta"><div><h2>Haz que cada movimiento de tu negocio cuente.</h2><p>Conoce Contabilidad MenuCraft y descubre una forma más organizada de gestionar tu negocio.</p><div class="contact-note" id="contacto-info">Contacto directo por WhatsApp: +53 5304 4022.</div></div><a class="btn" href="https://wa.me/5353044022?text=Hola%2C%20quisiera%20una%20demostraci%C3%B3n%20de%20Contabilidad%20MenuCraft" target="_blank" rel="noopener">Solicitar demostración <span>↗</span></a></div></div></section>
 </main>
 <footer class="footer"><div class="wrap"><div class="footerrow"><a class="brand" href="#inicio"><span class="brandmark">▦</span><span>Contabilidad <em>MenuCraft</em></span></a><span>Gestión clara para negocios gastronómicos.</span></div><div class="footnote"><span>© <span id="year"></span> MenuCraft. Todos los derechos reservados.</span><span>Diseñada para la operación diaria en CUP.</span></div></div></footer>
-<script>document.getElementById('year').textContent=new Date().getFullYear();</script>
+<script>document.getElementById('year').textContent=new Date().getFullYear();
+const helpSearch=document.getElementById('helpSearch');
+if(helpSearch){helpSearch.addEventListener('input',()=>{const q=helpSearch.value.trim().toLocaleLowerCase('es');const cards=[...document.querySelectorAll('#helpGrid .help-card')];let shown=0;cards.forEach(card=>{const match=!q||(card.innerText+' '+card.dataset.help).toLocaleLowerCase('es').includes(q);card.hidden=!match;if(match)shown++;});document.getElementById('helpEmpty').classList.toggle('show',shown===0);});}</script>
 </body></html>
