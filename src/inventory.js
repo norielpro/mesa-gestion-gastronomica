@@ -86,9 +86,11 @@ export async function addInventoryMovement({itemId,direction,movementType,quanti
  const inputUnit=unitId?await x.select('SELECT id,name,abbreviation,unit_type,factor_to_base,decimal_places FROM units_of_measure WHERE id=$1 AND is_active=1',[unitId]):[];
  const selected=inputUnit[0]||{id:item[0].base_unit_id,name:'',abbreviation:'',unit_type:item[0].base_unit_type,factor_to_base:item[0].base_factor,decimal_places:item[0].decimal_places};
  if(selected.unit_type!==item[0].base_unit_type)throw Error('La unidad de entrada debe pertenecer al mismo tipo de medida que la unidad base del producto.');
- const ratio=Number(selected.factor_to_base)/Number(item[0].base_factor),baseQuantity=q*ratio,baseCost=ratio>0?cost/ratio:cost;
- const precision=10**Number(item[0].decimal_places);
- if(Math.abs(baseQuantity*precision-Math.round(baseQuantity*precision))>1e-7)throw Error('La cantidad convertida supera los decimales permitidos por la unidad base.');
+ const ratio=Number(selected.factor_to_base)/Number(item[0].base_factor),baseCost=ratio>0?cost/ratio:cost;
+ const inputPrecision=10**Number(selected.decimal_places);
+ if(Math.abs(q*inputPrecision-Math.round(q*inputPrecision))>1e-7)throw Error('La cantidad supera los decimales permitidos por la unidad de entrada.');
+ const precision=10**Number(item[0].decimal_places),baseQuantity=Math.round(q*ratio*precision)/precision;
+ if(baseQuantity<=0)throw Error('La cantidad es demasiado pequeña para la precisión de la unidad base.');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||today()))throw Error('La fecha no es válida.');
  const r=await x.execute(`INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date,notes,allow_negative)
  VALUES($1,$2,$3,$4,$5,$6,$7,0)`,[itemId,movementType,direction,baseQuantity,Math.round(baseCost),date||today(),[String(notes||'').trim(),unitId&&Number(unitId)!==Number(item[0].base_unit_id)?('Cantidad introducida: '+q+' '+selected.abbreviation+'; convertida a '+baseQuantity.toFixed(4)+' '+(await x.select('SELECT abbreviation FROM units_of_measure WHERE id=$1',[item[0].base_unit_id]))[0].abbreviation):''].filter(Boolean).join(' · ')||null]);
