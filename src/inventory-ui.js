@@ -5,7 +5,8 @@ const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{tim
 const qty=(v,d=3)=>Number(v||0).toLocaleString('es-CU',{maximumFractionDigits:d});
 const types={INGREDIENT:'Ingrediente',BEVERAGE:'Bebida',PACKAGING:'Envase',RESALE:'Reventa',OTHER:'Otro'};
 const moveNames={PURCHASE:'Compra / entrada',ADJUSTMENT_IN:'Ajuste de entrada',RETURN:'Devolución',ADJUSTMENT_OUT:'Ajuste de salida',WASTE:'Merma / pérdida',PRODUCTION_OUT:'Consumo / producción',SALE:'Venta'};
-let categories=[],units=[],items=[];\nconst businessMode=()=>window.menuCraftBusinessMode||'BOTH';
+let categories=[],units=[],items=[];
+const businessMode=()=>window.menuCraftBusinessMode||'BOTH';
 const modal=(title,body)=>'<div class="inv-modal" id="invModal"><section class="inv-modal-card" role="dialog" aria-modal="true"><div class="inv-modal-head"><h2>'+title+'</h2><button type="button" id="closeInvModal" aria-label="Cerrar">×</button></div>'+body+'</section></div>';
 function page(){return `<div class="page-heading"><div><div class="eyebrow">RECURSOS · ETAPA 6</div><h1>Insumos e inventario</h1><p>Controla existencias, costos, entradas, salidas y movimientos de cada insumo.</p></div><span class="currency-pill">Moneda única: CUP</span></div>
 <div class="inv-metrics" id="invMetrics"><div class="inv-loading">Calculando inventario…</div></div><section class="panel inv-alert-panel" id="invAlerts" aria-live="polite"><div class="inv-alert-head"><div><h2>Alertas de inventario</h2><p>Productos agotados o por debajo de su existencia mínima.</p></div><span class="inv-alert-count">Revisando…</span></div><div class="inv-alert-list">Consultando existencias…</div></section>
