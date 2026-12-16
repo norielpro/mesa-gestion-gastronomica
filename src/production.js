@@ -17,6 +17,7 @@ export async function productionCatalog(){
 export async function listRecipes(){
  const x=await db();
  return x.select(`SELECT r.id,r.name,r.yield_quantity,r.instructions,r.is_active,r.output_item_id,i.name output_name,i.sale_price_cents,u.abbreviation output_unit,
+  COALESCE((SELECT ROUND(SUM(ri.quantity_per_batch*ru.factor_to_base/iu.factor_to_base*ing.current_cost_cents)) FROM recipe_ingredients ri JOIN inventory_items ing ON ing.id=ri.inventory_item_id JOIN units_of_measure iu ON iu.id=ing.unit_id JOIN units_of_measure ru ON ru.id=ri.unit_id WHERE ri.recipe_id=r.id),0) recipe_cost_cents,
   (SELECT COUNT(*) FROM recipe_ingredients ri WHERE ri.recipe_id=r.id) ingredient_count
   FROM recipes r JOIN inventory_items i ON i.id=r.output_item_id JOIN units_of_measure u ON u.id=r.yield_unit_id
   ORDER BY r.is_active DESC,r.name COLLATE NOCASE`);
