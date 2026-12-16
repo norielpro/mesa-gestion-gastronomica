@@ -2,7 +2,7 @@ name: Build Contabilidad MenuCraft para Windows
 # Genera dos variantes: ligera (WebView2 bootstrapper) y offline (WebView2 incluido).
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, modalidades-insumos-recetas-produccion]
   workflow_dispatch:
 permissions:
   contents: read
