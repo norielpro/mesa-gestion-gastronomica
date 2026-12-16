@@ -1,4 +1,3 @@
-import { applyRestaurantName } from './business-profile.js';
 export let businessMode='BOTH';
 export function applyBusinessMode(mode){
  businessMode=['SALES','INSUMOS','BOTH'].includes(mode)?mode:'BOTH';
