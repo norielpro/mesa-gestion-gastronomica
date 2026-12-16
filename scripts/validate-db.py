@@ -29,6 +29,10 @@ def main():
         assert abs(unit_factors["G"] - 0.001) < 1e-9
         assert abs(10 * unit_factors["LB"] - 4.5359237) < 1e-7
         assert abs(1000 * unit_factors["G"] - 1) < 1e-9
+        db.execute("""INSERT INTO units_of_measure(code,name,abbreviation,unit_type,decimal_places,factor_to_base)
+                      VALUES('CUSTOM_SACO_TEST','Saco de 50 kg','saco','WEIGHT',3,50)""")
+        custom_factor = db.execute("SELECT factor_to_base FROM units_of_measure WHERE code='CUSTOM_SACO_TEST'").fetchone()[0]
+        assert abs(custom_factor / unit_factors["KG"] - 50) < 1e-9, "La equivalencia personalizada no conserva el factor indicado"
 
         required = {"useful_movements", "fixed_assets", "liabilities", "liability_payments", "sales", "expenses", "inventory_movements", "lan_sale_requests", "cash_register_sessions", "sales_areas", "tax_rules", "discount_rules", "sale_tax_lines"}
         present = {r["name"] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
