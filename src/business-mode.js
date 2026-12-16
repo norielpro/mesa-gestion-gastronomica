@@ -3,7 +3,7 @@ export function applyBusinessMode(mode){
  businessMode=['SALES','INSUMOS','BOTH'].includes(mode)?mode:'BOTH';
  window.menuCraftBusinessMode=businessMode;
  const hidden=businessMode==='SALES'?['produccion']:businessMode==='INSUMOS'?['ventas','vendedores','menu','red']:[];
- document.querySelectorAll('.nav-link[data-route]').forEach(link=>{link.hidden=hidden.includes(link.dataset.route);});
+ document.querySelectorAll('.nav-link[data-route]').forEach(link=>{link.hidden=hidden.includes(link.dataset.route);link.style.display=hidden.includes(link.dataset.route)?'none':'';});
 }
 export async function firstLaunchSetup(state){
  const done=await state.db.select("SELECT setting_value FROM app_settings WHERE setting_key='setup_completed'");
