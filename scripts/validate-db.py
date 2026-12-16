@@ -141,6 +141,14 @@ def main():
         recipe_sale_cost = round(recipe_sale["quantity"] * recipe_sale["cost_cents"])
         recipe_sale_profit = recipe_sale["line_total_cents"] - recipe_sale_cost
         assert recipe_sale_cost == 22 and recipe_sale_profit == 978, f"Rentabilidad por plato incorrecta: costo={recipe_sale_cost}, ganancia={recipe_sale_profit}"
+        profitability = db.execute("""SELECT SUM(ROUND(CASE WHEN s.subtotal_cents>0 THEN
+            (s.total_cents-COALESCE((SELECT SUM(t.tax_cents) FROM sale_tax_lines t WHERE t.sale_id=s.id),0))
+            *si.line_total_cents*1.0/s.subtotal_cents ELSE 0 END)) net_revenue_cents,
+            SUM(ROUND(si.quantity*si.cost_cents)) cost_cents
+            FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.id=? GROUP BY si.inventory_item_id,si.item_name_snapshot""",
+            (recipe_sale_id,)).fetchone()
+        assert profitability["net_revenue_cents"] == 1000 and profitability["cost_cents"] == 22
+        assert round((profitability["net_revenue_cents"]-profitability["cost_cents"])/profitability["net_revenue_cents"]*100,1) == 97.8, "El margen del plato vendido no se calculó correctamente"
         dish_stock_after_sale = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
                       FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""", (dish_id, dish_id)).fetchone()[0]
         assert dish_stock_after_sale == 8, f"La venta no descontó las porciones elaboradas: {dish_stock_after_sale}"
