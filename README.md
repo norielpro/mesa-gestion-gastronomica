@@ -6,19 +6,31 @@ Aplicación de contabilidad y gestión para restaurantes y cafeterías, construi
 
 **Configuración:** interfaz en español, país Cuba, moneda única CUP, zona horaria `America/Havana` y almacenamiento SQLite local. Todos los importes se guardan como enteros en centavos de CUP. No requiere Internet durante la operación normal.
 
-## Módulos incluidos — versión 0.7.2
+## Módulos incluidos — versión 0.9.8
 - **Etapa 1:** arquitectura inicial, navegación y diseño adaptable.
 - **Etapa 2:** esquema SQLite, reglas financieras, inventario y auditoría.
 - **Etapa 3:** ventas con detalle, descuentos, cobros, historial y comprobantes.
 - **Etapa 4:** Caja y Banco, saldos, entradas, salidas e historial.
 - **Etapa 5:** gastos por categoría y salidas automáticas de Caja/Banco.
-- **Etapa 6:** catálogo de insumos, movimientos, Kardex, stock mínimo, costo promedio y descuento automático por ventas.
+- **Etapa 6:** inventario de mercancía e insumos, movimientos, Kardex, stock mínimo, costo promedio y consumo automático por ventas o producción.
+- **Etapa 7:** recetas y producción por lotes, con descuento automático de materias primas y entrada de platos elaborados al inventario.
 - **Etapa 7:** útiles, existencias, compras, consumos y Kardex con bloqueo de saldo negativo.
 - **Etapa 8:** patrimonio fijo, categorías, estado, ubicación y depreciación lineal estimada.
 - **Etapa 9:** estado de resultados por período: ingresos, costo de ventas, utilidad bruta, gastos operativos y utilidad neta.
 - **Etapa 10:** balance general estimado, con Caja, Banco, inventario, útiles, activos fijos y obligaciones pendientes.
 - **Etapa 11:** reportes por período, exportación compatible con Excel e impresión/guardado como PDF.
 - **Etapa 12:** configuración del negocio, diagnóstico de integridad SQLite, respaldo y restauración JSON, diagnóstico de SQLite y optimización del shell offline.
+
+## Modalidades del negocio
+- **Solo ventas:** productos para reventa, existencias y cobros; no activa insumos ni recetas.
+- **Insumos y elaboración:** materias primas, recetas, producción y existencias de alimentos elaborados.
+- **Ventas e insumos:** combina los dos flujos. La modalidad se selecciona en el primer inicio y puede cambiarse desde Configuración sin borrar registros.
+
+## Unidades y producción
+- Las compras pueden registrarse en libras y las recetas consumir ingredientes en gramos.
+- Ejemplo: 100 lb de arroz equivalen a 45 359,237 g.
+- Las recetas definen el rendimiento de cada lote y las cantidades de ingredientes. Al registrar producción, SQLite descuenta los insumos y agrega las porciones elaboradas. Si falta un ingrediente, se revierte el lote completo.
+- Para usar gramos como unidad base de un insumo, selecciona `g`; las compras pueden introducirse en `lb`.
 
 ## Requisitos
 - Node.js LTS y npm.
