@@ -39,7 +39,12 @@ export async function createRecipe({name,outputItemId,yieldQuantity,ingredients,
   if(Math.abs(q*precision-Math.round(q*precision))>1e-7)throw Error('La cantidad de cada ingrediente debe respetar los decimales permitidos por su unidad.');
  }
  const result=await x.execute('INSERT INTO recipes(name,output_item_id,yield_quantity,yield_unit_id,instructions) VALUES($1,$2,$3,(SELECT unit_id FROM inventory_items WHERE id=$2),$4)',[n,outputItemId,yieldQty,String(instructions||'').trim()||null]);
- for(const line of ingredients)await x.execute('INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id) VALUES($1,$2,$3,$4)',[result.lastInsertId,line.inventoryItemId,number(line.quantity),line.unitId]);
+ try{
+  for(const line of ingredients)await x.execute('INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id) VALUES($1,$2,$3,$4)',[result.lastInsertId,line.inventoryItemId,number(line.quantity),line.unitId]);
+ }catch(error){
+  await x.execute('DELETE FROM recipes WHERE id=$1',[result.lastInsertId]).catch(()=>{});
+  throw error;
+ }
  return result.lastInsertId;
 }
 export async function getRecipeDetails(recipeId){
