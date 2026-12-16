@@ -13,7 +13,7 @@ export async function createCustomUnit({name,abbreviation,unitType,decimalPlaces
  if(!['COUNT','WEIGHT','VOLUME','LENGTH','OTHER'].includes(unitType))throw Error('Selecciona un tipo de unidad válido.');
  if(!Number.isFinite(factor)||factor<=0)throw Error('La equivalencia debe ser mayor que cero.');
  if(!Number.isInteger(places)||places<0||places>4)throw Error('Los decimales deben estar entre 0 y 4.');
- const code='CUSTOM_'+n.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24)+'_'+Date.now().toString(36).toUpperCase();
+ const code='CUSTOM_'+n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24)+'_'+Date.now().toString(36).toUpperCase();
  await x.execute('INSERT INTO units_of_measure(code,name,abbreviation,unit_type,decimal_places,factor_to_base) VALUES($1,$2,$3,$4,$5,$6)',[code,n,a,unitType,places,factor]);
  return (await x.select('SELECT id,code,name,abbreviation,unit_type,decimal_places,factor_to_base FROM units_of_measure WHERE code=$1',[code]))[0];
 }
