@@ -61,7 +61,7 @@ def main():
         db.execute("""INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id)
                       VALUES(?,?,2500,?)""", (recipe_id, rice_id, gram_id))
         db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
-                      VALUES(?,20,200,'2026-12-16')""", (recipe_id,))
+                      VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
         rice_stock = db.execute("""SELECT opening_quantity+COALESCE((SELECT SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END)
                       FROM inventory_movements WHERE inventory_item_id=?),0) FROM inventory_items WHERE id=?""", (rice_id, rice_id)).fetchone()[0]
         dish_stock = db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
@@ -72,7 +72,7 @@ def main():
         assert batch_cost == 55000, f"Costo de producción incorrecto: {batch_cost}"
         try:
             db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
-                          VALUES(?,1,10,'2026-12-16')""", (recipe_id,))
+                          VALUES(?,20,200,'2026-12-16')""", (recipe_id,))
             raise AssertionError("La producción permitió consumir más arroz del disponible")
         except sqlite3.IntegrityError as exc:
             assert "EXISTENCIA_INSUFICIENTE" in str(exc)
