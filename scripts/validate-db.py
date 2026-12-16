@@ -42,17 +42,17 @@ def main():
         custom_factor = db.execute("SELECT factor_to_base FROM units_of_measure WHERE code='CUSTOM_SACO_TEST'").fetchone()[0]
         assert abs(custom_factor / unit_factors["KG"] - 50) < 1e-9, "La equivalencia personalizada no conserva el factor indicado"
 
-        # Flujo completo: 100 lb de arroz entran como 45 359,237 g y una receta consume 250 g.
+        # Flujo completo: 100 lb entran como 45,359237 kg; una receta rinde 10 raciones y consume 2,5 kg (250 g por ración).
         gram_id = db.execute("SELECT id FROM units_of_measure WHERE code='G'").fetchone()[0]
         lb_id = db.execute("SELECT id FROM units_of_measure WHERE code='LB'").fetchone()[0]
         kg_id = db.execute("SELECT id FROM units_of_measure WHERE code='KG'").fetchone()[0]
         portion_id = db.execute("SELECT id FROM units_of_measure WHERE code='UND'").fetchone()[0]
         db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
-                      VALUES('Arroz de prueba',?,'INGREDIENT',0,0,0)""", (gram_id,))
+                      VALUES('Arroz de prueba',?,'INGREDIENT',0,0,0)""", (kg_id,))
         rice_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
         rice_kg = 100 * unit_factors['LB'] / unit_factors['KG']
         db.execute("""INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date)
-                      VALUES(?,'PURCHASE','IN',?,22,'2026-12-16')""", (rice_id, rice_grams))
+                      VALUES(?,'PURCHASE','IN',?,44,'2026-12-16')""", (rice_id, rice_kg))
         db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
                       VALUES('Congrí de prueba',?,'RESALE',0,0,500)""", (portion_id,))
         dish_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
