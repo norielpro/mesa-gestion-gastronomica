@@ -26,9 +26,9 @@ async function refresh(){
  host.innerHTML=history.length?'<table class="production-table"><thead><tr><th>Fecha</th><th>Receta</th><th>Producto</th><th>Elaborado</th><th>Costo total</th></tr></thead><tbody>'+history.map(h=>'<tr><td>'+esc(h.production_date)+'</td><td>'+esc(h.recipe_name)+'</td><td>'+esc(h.output_name)+'</td><td>'+qty(h.output_quantity)+' '+esc(h.output_unit)+'</td><td>'+money(h.total_cost_cents)+'</td></tr>').join('')+'</tbody></table>':'<p class="panel-sub">No hay producciones registradas.</p>';
 }
 function openRecipe(){
- const outputs=catalog.items.filter(i=>i.item_type!=='INGREDIENT'&&Number(i.sale_price_cents)>0);
+ const outputs=catalog.items.filter(i=>i.item_type!=='INGREDIENT'&&(window.menuCraftBusinessMode==='INSUMOS'||Number(i.sale_price_cents)>0));
  const ingredients=catalog.items.filter(i=>i.item_type==='INGREDIENT');
- if(!outputs.length){alert('Primero crea en Inventario el producto elaborado (por ejemplo, Arroz congrí), con unidad de venta y precio.');return;}
+ if(!outputs.length){alert('Primero crea en Inventario el producto elaborado (por ejemplo, Arroz congrí). En modalidad de ventas e insumos, asígnale también un precio de venta.');return;}
  if(!ingredients.length){alert('Primero registra los ingredientes en Inventario, marcándolos como Ingrediente.');return;}
  const outputOpts=outputs.map(i=>'<option value="'+i.id+'">'+esc(i.name)+'</option>').join('');
  const ingredientOpts=ingredients.map(i=>'<option value="'+i.id+'" data-type="'+i.unit_type+'" data-unit="'+i.unit_id+'">'+esc(i.name)+'</option>').join('');
