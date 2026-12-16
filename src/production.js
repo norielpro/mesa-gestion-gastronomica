@@ -24,14 +24,19 @@ export async function listRecipes(){
 export async function createRecipe({name,outputItemId,yieldQuantity,ingredients,instructions=''}){
  const x=await db(),n=String(name||'').trim(),yieldQty=number(yieldQuantity);
  if(n.length<2||!outputItemId||!Number.isFinite(yieldQty)||yieldQty<=0)throw Error('Completa el nombre, el producto elaborado y el rendimiento de la receta.');
- if(!Array.isArray(ingredients)||!ingredients.length)throw Error('Añade al menos un ingrediente a la receta.');\n if(new Set(ingredients.map(line=>Number(line.inventoryItemId))).size!==ingredients.length)throw Error('No repitas el mismo insumo en varias líneas de la receta; suma sus cantidades en una sola línea.');
- const output=(await x.select('SELECT id,item_type,sale_price_cents FROM inventory_items WHERE id=$1 AND is_active=1',[outputItemId]))[0];
+ if(!Array.isArray(ingredients)||!ingredients.length)throw Error('Añade al menos un ingrediente a la receta.');
+ if(new Set(ingredients.map(line=>Number(line.inventoryItemId))).size!==ingredients.length)throw Error('No repitas el mismo insumo en varias líneas de la receta; suma sus cantidades en una sola línea.');
+ const output=(await x.select('SELECT i.id,i.item_type,i.sale_price_cents,u.decimal_places FROM inventory_items i JOIN units_of_measure u ON u.id=i.unit_id WHERE i.id=$1 AND i.is_active=1',[outputItemId]))[0];
  if(!output||output.item_type==='INGREDIENT')throw Error('El producto elaborado debe existir en el inventario y no puede ser un insumo.');
+ const outputPrecision=10**Number(output.decimal_places||0);
+ if(Math.abs(yieldQty*outputPrecision-Math.round(yieldQty*outputPrecision))>1e-7)throw Error('El rendimiento debe respetar los decimales permitidos por la unidad del producto elaborado.');
  for(const line of ingredients){
   const q=number(line.quantity);
   if(!line.inventoryItemId||!line.unitId||!Number.isFinite(q)||q<=0)throw Error('Revisa las cantidades y unidades de los ingredientes.');
-  const ok=await x.select('SELECT 1 FROM inventory_items i JOIN units_of_measure iu ON iu.id=i.unit_id JOIN units_of_measure ru ON ru.id=$2 WHERE i.id=$1 AND i.item_type=\'INGREDIENT\' AND i.is_active=1 AND iu.unit_type=ru.unit_type',[line.inventoryItemId,line.unitId]);
+  const ok=await x.select('SELECT ru.decimal_places FROM inventory_items i JOIN units_of_measure iu ON iu.id=i.unit_id JOIN units_of_measure ru ON ru.id=$2 WHERE i.id=$1 AND i.item_type=\'INGREDIENT\' AND i.is_active=1 AND iu.unit_type=ru.unit_type',[line.inventoryItemId,line.unitId]);
   if(!ok.length)throw Error('Cada ingrediente debe ser un insumo activo con una unidad compatible.');
+  const precision=10**Number(ok[0].decimal_places||0);
+  if(Math.abs(q*precision-Math.round(q*precision))>1e-7)throw Error('La cantidad de cada ingrediente debe respetar los decimales permitidos por su unidad.');
  }
  const result=await x.execute('INSERT INTO recipes(name,output_item_id,yield_quantity,yield_unit_id,instructions) VALUES($1,$2,$3,(SELECT unit_id FROM inventory_items WHERE id=$2),$4)',[n,outputItemId,yieldQty,String(instructions||'').trim()||null]);
  for(const line of ingredients)await x.execute('INSERT INTO recipe_ingredients(recipe_id,inventory_item_id,quantity_per_batch,unit_id) VALUES($1,$2,$3,$4)',[result.lastInsertId,line.inventoryItemId,number(line.quantity),line.unitId]);
@@ -51,9 +56,11 @@ export async function recordProduction({recipeId,multiplier=1,date=today(),notes
  const x=await db(),factor=number(multiplier);
  if(!recipeId||!Number.isFinite(factor)||factor<=0)throw Error('Selecciona una receta y una cantidad de lotes válida.');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('La fecha de producción no es válida.');
- const recipe=(await x.select('SELECT id,yield_quantity FROM recipes WHERE id=$1 AND is_active=1',[recipeId]))[0];
- if(!recipe)throw Error('La receta no existe o está inactiva.');
+ const recipe=(await x.select('SELECT r.id,r.yield_quantity,u.decimal_places FROM recipes r JOIN inventory_items i ON i.id=r.output_item_id JOIN units_of_measure u ON u.id=i.unit_id WHERE r.id=$1 AND r.is_active=1 AND i.is_active=1',[recipeId]))[0];
+ if(!recipe)throw Error('La receta no existe o está inactiva, o su producto elaborado fue desactivado.');
  const outputQuantity=number(recipe.yield_quantity)*factor;
+ const outputPrecision=10**Number(recipe.decimal_places||0);
+ if(Math.abs(outputQuantity*outputPrecision-Math.round(outputQuantity*outputPrecision))>1e-7)throw Error('La cantidad elaborada no respeta la precisión de la unidad del producto. Ajusta el número de lotes.');
  const result=await x.execute('INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date,notes) VALUES($1,$2,$3,$4,$5)',[recipeId,factor,outputQuantity,date,String(notes||'').trim()||null]);
  await refreshLanCatalog(x).catch(()=>{});
  return {id:result.lastInsertId,outputQuantity};
