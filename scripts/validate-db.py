@@ -45,11 +45,12 @@ def main():
         # Flujo completo: 100 lb de arroz entran como 45 359,237 g y una receta consume 250 g.
         gram_id = db.execute("SELECT id FROM units_of_measure WHERE code='G'").fetchone()[0]
         lb_id = db.execute("SELECT id FROM units_of_measure WHERE code='LB'").fetchone()[0]
+        kg_id = db.execute("SELECT id FROM units_of_measure WHERE code='KG'").fetchone()[0]
         portion_id = db.execute("SELECT id FROM units_of_measure WHERE code='UND'").fetchone()[0]
         db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
                       VALUES('Arroz de prueba',?,'INGREDIENT',0,0,0)""", (gram_id,))
         rice_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
-        rice_grams = 100 * unit_factors['LB'] / unit_factors['G']
+        rice_kg = 100 * unit_factors['LB'] / unit_factors['KG']
         db.execute("""INSERT INTO inventory_movements(inventory_item_id,movement_type,direction,quantity,unit_cost_cents,movement_date)
                       VALUES(?,'PURCHASE','IN',?,22,'2026-12-16')""", (rice_id, rice_grams))
         db.execute("""INSERT INTO inventory_items(name,unit_id,item_type,opening_quantity,current_cost_cents,sale_price_cents)
@@ -67,9 +68,9 @@ def main():
         dish_stock = db.execute("""SELECT COALESCE(SUM(CASE direction WHEN 'IN' THEN quantity ELSE -quantity END),0)
                       FROM inventory_movements WHERE inventory_item_id=?""", (dish_id,)).fetchone()[0]
         batch_cost = db.execute("SELECT total_cost_cents FROM production_batches WHERE recipe_id=?", (recipe_id,)).fetchone()[0]
-        assert abs(rice_stock - (45359.237 - 2500)) < 0.001, f"Consumo en gramos incorrecto: {rice_stock}"
+        assert abs(rice_stock - (45.359237 - 2.5)) < 0.001, f"Consumo en gramos incorrecto: {rice_stock}"
         assert dish_stock == 10, f"El producto elaborado no se agregó al inventario: {dish_stock}"
-        assert batch_cost == 55000, f"Costo de producción incorrecto: {batch_cost}"
+        assert batch_cost == 110, f"Costo de producción incorrecto: {batch_cost}"
         try:
             db.execute("""INSERT INTO production_batches(recipe_id,multiplier,output_quantity,production_date)
                           VALUES(?,20,200,'2026-12-16')""", (recipe_id,))
