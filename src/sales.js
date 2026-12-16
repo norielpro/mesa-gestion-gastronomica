@@ -69,7 +69,7 @@ export async function saveSale({items,discount,discountRuleId,areaId,paymentMeth
  * Las ventas y sus líneas ya quedan persistidas en SQLite; el informe se reconstruye
  * desde esos registros, por lo que no depende de mantener una pantalla abierta. */
 export async function dailyProductSales(day=stamp().slice(0,10)){
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day)))throw Error('Selecciona una fecha válida.');
  const x=await db();
  const rows=await x.select(`
   SELECT COALESCE(i.id,0) product_id,si.item_name_snapshot product_name,
